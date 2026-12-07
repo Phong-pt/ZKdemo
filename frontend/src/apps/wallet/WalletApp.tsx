@@ -235,7 +235,20 @@ export function WalletApp() {
     }
   }, [])
 
-  const startKyc = useCallback(() => setState((s) => ({ ...s, step: 'kycdoc' })), [])
+  const startKyc = useCallback(
+    () =>
+      setState((s) => ({
+        ...s,
+        step: 'kycdoc',
+        handoffSessionId: crypto.randomUUID(),
+        marks: 0,
+        simulatingHandoff: false,
+        handoffError: null,
+        proc: 0,
+        processingError: null,
+      })),
+    [],
+  )
   const pickDocument = useCallback(() => setState((s) => ({ ...s, step: 'handoff' })), [])
 
   const rescan = useCallback(() => {
@@ -317,7 +330,7 @@ export function WalletApp() {
       }, controller.signal)
       .then((verifiedIdentity) => {
         if (requestId.current !== id) return
-        setState((s) => ({ ...s, step: 'verified', verifiedIdentity }))
+        setState((s) => ({ ...s, step: 'verified', verifiedIdentity, credentialRevoked: false }))
       })
       .catch((err: unknown) => {
         if (requestId.current !== id) return
@@ -327,7 +340,7 @@ export function WalletApp() {
   }, [])
 
   useEffect(() => {
-    if (state.step !== 'wallet' || !state.account || state.verifiedIdentity) return
+    if (state.step !== 'wallet' || !state.account || (state.verifiedIdentity && !state.credentialRevoked)) return
     let active = true
     apiClient.currentIssuance().then(request => {
       if (!active || !request) return
@@ -337,7 +350,7 @@ export function WalletApp() {
       if (active) setState(s => ({...s, loadError: err instanceof Error ? err.message : 'Không đọc được yêu cầu đang chờ'}))
     })
     return () => { active = false }
-  }, [state.step, state.account, state.verifiedIdentity, startProcessing])
+  }, [state.step, state.account, state.verifiedIdentity, state.credentialRevoked, startProcessing])
 
   const editIssuance = useCallback(async () => {
     issuanceAbort.current?.abort()

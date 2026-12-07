@@ -29,6 +29,7 @@ type Request = {
   database: {
     found: boolean
     already_issued: boolean
+    previously_revoked?: boolean
     matches: boolean
     fields: { name: string; submitted: string; stored: string | null; matches: boolean }[]
   }
@@ -324,7 +325,10 @@ function RequestDetail({
           ) : (
             <span className="text-seal">Không có hồ sơ nào mang số định danh này.</span>
           )}
-          {item.database.already_issued && item.status === 'pending' && <span className="text-amber"> Số này đã được cấp thẻ trước đó.</span>}
+          {item.database.already_issued && item.status === 'pending' && <span className="text-amber"> Số này đang có thẻ còn hiệu lực.</span>}
+          {item.database.previously_revoked && item.status === 'pending' && (
+            <span className="text-blue"> Cấp lại: thẻ trước của số này đã bị thu hồi.</span>
+          )}
         </p>
         <div className="overflow-x-auto mt-3">
           <table className="w-full text-[14px] text-left border-collapse min-w-[520px]">

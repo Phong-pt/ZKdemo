@@ -61,4 +61,25 @@ test('Issuer, Holder and Verifier exchange real proof over the app RPC', { timeo
   await assert.rejects(rpc('wallet.exportW3c', {}, holder), { status: 422 })
   const nonRevoked = await rpc('presentation.create', { name: 'Status', conditions: ['notRevoked'] }, verifier)
   await assert.rejects(rpc('presentation.approve', { id: nonRevoked.id, revealed_attrs: [] }, holder), { status: 422 })
+
+  const reissue = await rpc('wallet.submitIssuance', identity, holder)
+  assert.notEqual(reissue.id, issue.id)
+  assert.equal(reissue.status, 'pending')
+  const queued = (await rpc('issuer.list', {}, issuer)).find((item) => item.id === reissue.id)
+  assert.equal(queued.database.already_issued, false)
+  assert.equal(queued.database.previously_revoked, true)
+  await rpc('issuer.approve', { id: reissue.id }, issuer)
+  assert.equal((await rpc('wallet.completeIssuance', { id: reissue.id }, holder)).status, 'issued')
+  assert.equal((await rpc('wallet.me', {}, holder)).credential_revoked, false)
+
+  const renewed = await rpc('presentation.create', { name: 'Status', conditions: ['notRevoked'] }, verifier)
+  assert.equal((await rpc('presentation.approve', { id: renewed.id, revealed_attrs: [] }, holder)).result.verified, true)
+  const renewedVc = await rpc('wallet.exportW3c', {}, holder)
+  assert.notEqual(renewedVc.id, vc.id)
+
+  const other = { token: 'demo:other@holder.test' }
+  const duplicate = await rpc('wallet.submitIssuance', identity, other)
+  const duplicateView = (await rpc('issuer.list', {}, issuer)).find((item) => item.id === duplicate.id)
+  assert.equal(duplicateView.database.already_issued, true)
+  await assert.rejects(rpc('issuer.approve', { id: duplicate.id }, issuer), { status: 409 })
 })

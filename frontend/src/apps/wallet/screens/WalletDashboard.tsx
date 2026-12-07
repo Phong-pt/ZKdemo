@@ -65,7 +65,12 @@ export function WalletDashboard({
               <IdCard identity={verifiedIdentity} status={credentialRevoked ? 'revoked' : 'valid'} />
             </button>
             {credentialRevoked ? (
-              <Notice className="mt-5">Issuer đã thu hồi thẻ này. Bên xác minh sẽ từ chối các lần trình mới.</Notice>
+              <div className="mt-5">
+                <Notice>Issuer đã thu hồi thẻ này. Bên xác minh sẽ từ chối các lần trình mới.</Notice>
+                <Button onClick={onStartKyc} className="mt-4">
+                  Xin cấp lại
+                </Button>
+              </div>
             ) : (
               <div className="flex flex-wrap gap-3 mt-6">
                 <Button onClick={onOpenCard}>Xem chi tiết</Button>
@@ -103,9 +108,9 @@ export function WalletDashboard({
               {credentialRevoked ? 'Đã thu hồi' : verifiedIdentity ? 'Đã cấp' : 'Chưa xác minh'}
             </dd>
           </dl>
-          {!verifiedIdentity && (
+          {(!verifiedIdentity || credentialRevoked) && (
             <Button size="sm" className="w-full mt-5" onClick={onStartKyc}>
-              Xác minh căn cước
+              {credentialRevoked ? 'Xin cấp lại' : 'Xác minh căn cước'}
             </Button>
           )}
         </Card>

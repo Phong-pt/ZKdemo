@@ -22,14 +22,22 @@ function lookup(id, walletId) {
   return item
 }
 
+/** Thẻ đang giữ số CCCD này. Thẻ đã thu hồi không còn giữ số, nên chủ thẻ xin cấp lại được. */
+function holderOf(cccd) {
+  if (!Object.hasOwn(store.data.issued, cccd)) return null
+  return store.data.issuance[store.data.issued[cccd]] ?? null
+}
+
 function database(attrs) {
   const record = byCccd.get(attrs.cccd)
   const fields = attributes.map((name) => ({
     name, submitted: attrs[name], stored: record?.[name] ?? null, matches: record?.[name] === attrs[name],
   }))
+  const previous = holderOf(attrs.cccd)
   return {
     found: !!record, matches: fields.every((field) => field.matches), fields,
-    already_issued: Object.hasOwn(store.data.issued, attrs.cccd),
+    already_issued: Boolean(previous && !previous.revoked_at),
+    previously_revoked: Boolean(previous?.revoked_at),
   }
 }
 
@@ -92,7 +100,7 @@ export function submit({ id, email }, body) {
   }
   const attrs = Object.fromEntries(attributes.map((name) => [name, body[name]]))
   const previous = Object.values(store.data.issuance).findLast((item) => item.wallet_id === id &&
-    (activeStatuses.has(statusOf(item)) || item.status === 'issued'))
+    (activeStatuses.has(statusOf(item)) || (item.status === 'issued' && !item.revoked_at)))
   if (previous) {
     if (attributes.some((name) => previous.attributes[name] !== attrs[name])) {
       throw new RequestError(409, 'Ví đã có yêu cầu hoặc credential cho danh tính khác')
@@ -189,6 +197,7 @@ export function complete(account, { id }) {
     wallet.credential = processCredential(state.issuer, entry, wallet.linkSecret)
     wallet.identity = entry.attributes
     wallet.revocationIndex = entry.revocationIndex
+    delete wallet.w3c
     closeRequest(entry, 'issued', null)
     pushEvent(entry, 'credential_stored')
     return view(entry)
