@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from 'react'
-import { addressUrl, readContractUrl, txUrl } from '@/lib/explorer'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Brand } from '@/components/Brand'
+import { PageTitle, PortalShell } from '@/components/PortalShell'
+import { Button, Card, Field, Notice } from '@/components/primitives'
+import { cn } from '@/lib/cn'
+import { addressUrl, txUrl } from '@/lib/explorer'
+import { rpcCall } from '@/services/rpc'
 
 type Checks = {
   database: boolean
   not_issued: boolean
   nonce: boolean
-  proof: boolean
   checked_at: number
 }
+type TimelineEvent = { type: string; at: number }
 type Request = {
   id: string
   email: string
@@ -18,6 +23,9 @@ type Request = {
   attributes: Record<string, string>
   checks: Checks | null
   reason: string | null
+  revocable?: boolean
+  revoked_at?: number | null
+  events?: TimelineEvent[]
   database: {
     found: boolean
     already_issued: boolean
@@ -25,279 +33,477 @@ type Request = {
     fields: { name: string; submitted: string; stored: string | null; matches: boolean }[]
   }
 }
+type EvidenceEntry = { id: string; hash?: string; block?: number; tx?: string | null; timestamp?: number }
 type Registry = {
+  mode: 'local' | 'chain'
   state: string
   busy: boolean
   can_publish: boolean
-  // Trạng thái đọc chain, độc lập với nhật ký công bố: một backend chỉ đọc vẫn thấy registry sống.
-  onchain: {
-    configured: boolean
-    reachable?: boolean
-    matches_local_key?: boolean
-    address?: string
-    schema_id?: string
-    cred_def_id?: string
-    schema_name?: string
-    issuer_address?: string
-    explorer_url?: string
-    error?: string
-  }
-  error?: string
-  address?: string
-  issuer_address?: string
-  schema_id?: string
-  cred_def_id?: string
-  schema_fingerprint?: string
+  address: string | null
+  issuer_address: string | null
+  issuer_id: string
+  schema_id: string
+  cred_def_id: string
+  revocation_id: string | null
+  schema_fingerprint: string
   attributes: string[]
-  transactions: Record<string, { hash: string; state: string; block?: number; gas?: number }>
+  error: string | null
+  network: {
+    name: string
+    chain_id: number
+    rpc_reachable: boolean
+    block_number: number | null
+    explorer_url: string | null
+    error: string | null
+  } | null
+  evidence: {
+    source: string
+    read_at_block: number | null
+    publisher: string | null
+    issuer_binding: string
+    schema: EvidenceEntry
+    credential_definition: EvidenceEntry
+    revocation_registry: EvidenceEntry | null
+    status_list: (EvidenceEntry & { sync: string }) | null
+  } | null
+  log: Array<{ kind: string; detail?: string; hash: string | null; block?: number; gas?: number; state: string; error?: string; at: number }>
 }
 
-const labels: Record<string, string> = {
-  pending: 'Chờ xét duyệt',
-  signed: 'Đã ký · chờ ví',
-  issued: 'Ví đã nhận',
-  rejected: 'Từ chối',
-  expired: 'Hết hạn',
-  not_published: 'Chưa công bố',
-  publishing: 'Đang gửi giao dịch',
-  published: 'Đã xác nhận trên chain',
-  error: 'Chưa hoàn tất',
+const STATUS: Record<string, [string, string]> = {
+  pending: ['Chờ xét duyệt', 'text-blue'],
+  signed: ['Đã ký, chờ ví nhận', 'text-blue'],
+  issued: ['Đã vào ví', 'text-green'],
+  revoked: ['Đã thu hồi', 'text-seal'],
+  rejected: ['Từ chối', 'text-seal'],
+  cancelled: ['Ví đã hủy', 'text-ink-4'],
+  expired: ['Hết hạn', 'text-ink-4'],
+  local: ['Registry cục bộ', 'text-ink-3'],
+  not_published: ['Chưa công bố', 'text-amber'],
+  publishing: ['Đang gửi giao dịch', 'text-blue'],
+  published: ['Đã xác nhận trên chain', 'text-green'],
+  error: ['Lỗi registry', 'text-seal'],
+  confirmed: ['Đã xác nhận', 'text-green'],
+  failed: ['Thất bại', 'text-seal'],
 }
-const fieldLabels: Record<string, string> = {
-  cccd: 'Số CCCD',
-  name: 'Họ tên',
+
+const EVENT_LABEL: Record<string, string> = {
+  offer: 'Issuer gửi credential offer',
+  request: 'Ví gửi credential request',
+  inspected: 'Issuer kiểm tra hồ sơ',
+  signed: 'Issuer ký credential',
+  credential_stored: 'Ví lưu credential',
+  rejected: 'Issuer từ chối',
+  cancelled: 'Ví hủy yêu cầu',
+  revoked: 'Issuer thu hồi',
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  cccd: 'Số định danh',
+  name: 'Họ và tên',
   dob: 'Ngày sinh',
   sex: 'Giới tính',
   nationality: 'Quốc tịch',
   origin: 'Quê quán',
   residence: 'Nơi thường trú',
-  expiry: 'Hết hạn',
-}
-const section = 'rounded-[22px] border border-line bg-white p-6'
-const button =
-  'rounded-xl bg-ink px-4 py-3 text-sm font-medium text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed'
-
-// Registry đọc được từ chain nghĩa là đã công bố, kể cả khi nhật ký trên ổ đĩa của backend này
-// không còn. Hai chỗ hiển thị badge phải dùng cùng một phép suy này để khỏi lệch nhau.
-function registryLive(registry: Registry | null): boolean {
-  return !!registry?.onchain?.configured && registry.onchain?.reachable !== false
+  expiry: 'Có giá trị đến',
 }
 
-function registryState(registry: Registry | null): string {
-  if (!registry) return 'not_published'
-  return registryLive(registry) ? 'published' : registry.state
+const CHECKS: Array<[keyof Omit<Checks, 'checked_at'>, string]> = [
+  ['database', 'Khớp hồ sơ gốc'],
+  ['not_issued', 'Số định danh chưa được cấp'],
+  ['nonce', 'Phiên offer và request hợp lệ'],
+]
+
+const time = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'medium' })
+
+function displayStatus(item: Request) {
+  return item.revoked_at ? 'revoked' : item.status
 }
 
-function Badge({ status }: { status: string }) {
-  return (
-    <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ${['issued', 'published', 'confirmed'].includes(status) ? 'bg-green-bg text-green' : ['rejected', 'expired', 'error', 'failed'].includes(status) ? 'bg-red-50 text-red-700' : 'bg-blue-bg text-blue'}`}
-    >
-      {labels[status] || status}
-    </span>
+function Status({ status, className }: { status: string; className?: string }) {
+  const [label, tone] = STATUS[status] ?? [status, 'text-ink-3']
+  return <span className={cn('text-[13px] font-medium whitespace-nowrap', tone, className)}>{label}</span>
+}
+
+function Hex({ value, href }: { value: string; href?: string | null }) {
+  return href ? (
+    <a href={href} target="_blank" rel="noreferrer" className="link data text-[12px] break-all">
+      {value}
+    </a>
+  ) : (
+    <span className="data text-[12px] break-all">{value}</span>
   )
 }
 
-function Blockchain({
-  registry,
-  publish,
-  busy,
-}: {
-  registry: Registry | null
-  publish: () => void
-  busy: boolean
-}) {
-  if (!registry) return <div className={section}>Đang đọc trạng thái registry…</div>
-  // Registry có sống trên chain hay không: đọc được từ contract là sống, bất kể nhật ký công bố
-  // của backend này còn hay mất.
-  const live = registryLive(registry)
-  const shownState = registryState(registry)
-  const address = registry.address || registry.onchain.address
-  const schemaId = registry.schema_id || registry.onchain.schema_id
-  const credDefId = registry.cred_def_id || registry.onchain.cred_def_id
-  const issuerAddress = registry.issuer_address || registry.onchain.issuer_address
+function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="space-y-5">
-      <div className={section}>
-        <div className="flex items-start justify-between gap-5 flex-wrap">
+    <div className="grid sm:grid-cols-[200px_minmax(0,1fr)] gap-1 py-2.5 border-t border-line-2 text-[14px]">
+      <dt className="text-ink-3">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+    </div>
+  )
+}
+
+function RegistryView({ registry, publish, busy }: { registry: Registry | null; publish: () => void; busy: boolean }) {
+  if (!registry) return <p className="text-ink-3">Đang đọc registry…</p>
+  const base = registry.network?.explorer_url ?? undefined
+  const link = (kind: 'tx' | 'address', value?: string | null) =>
+    registry.mode === 'chain' && value ? (kind === 'tx' ? txUrl(value, base) : addressUrl(value, base)) : null
+  const evidence = registry.evidence
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Card>
+        <div className="flex justify-between items-start gap-4 flex-wrap">
           <div>
-            <div className="font-mono text-[10px] tracking-widest text-ink-4">
-              PUBLIC REGISTRY · ETHEREUM SEPOLIA
-            </div>
-            <h2 className="text-xl mt-2 font-medium">Schema căn cước công dân</h2>
+            <h2 className="text-[18px] font-semibold">Schema căn cước công dân</h2>
+            <p className="text-[14px] text-ink-3 mt-0.5">
+              {registry.mode === 'chain' && registry.network
+                ? `${registry.network.name}, chain ID ${registry.network.chain_id}${registry.network.block_number ? `, block ${registry.network.block_number}` : ''}`
+                : 'Lưu trong NX Cred, chưa nối blockchain.'}
+            </p>
           </div>
-          <Badge status={shownState} />
+          <Status status={registry.state} />
         </div>
-        <div className="mt-5 rounded-xl bg-bg-sunken p-4">
-          <div className="font-mono text-sm">
-            nationalIdentity <span className="text-ink-4">/ 1.0</span>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {registry.attributes.map((a) => (
-              <span
-                key={a}
-                className="rounded-md border border-line bg-white px-2 py-1 text-xs font-mono"
-              >
-                {a}
-              </span>
+        <div className="flex flex-wrap gap-1.5 mt-5">
+          {registry.attributes.map((a) => (
+            <span key={a} className="data text-[12px] rounded-[4px] bg-bg-sunken border border-line-2 px-2 py-0.5">
+              {a}
+            </span>
+          ))}
+        </div>
+        <dl className="mt-5">
+          <Row label="Issuer ID">
+            <Hex value={registry.issuer_id} />
+          </Row>
+          <Row label="Schema ID">
+            <Hex value={registry.schema_id} />
+          </Row>
+          <Row label="Credential definition">
+            <Hex value={registry.cred_def_id} />
+          </Row>
+          {registry.revocation_id && (
+            <Row label="Revocation registry">
+              <Hex value={registry.revocation_id} />
+            </Row>
+          )}
+          <Row label="Fingerprint schema">
+            <Hex value={registry.schema_fingerprint} />
+          </Row>
+          {registry.address && (
+            <Row label="Hợp đồng registry">
+              <Hex value={registry.address} href={link('address', registry.address)} />
+            </Row>
+          )}
+          {registry.issuer_address && (
+            <Row label="Ví công bố">
+              <Hex value={registry.issuer_address} href={link('address', registry.issuer_address)} />
+            </Row>
+          )}
+        </dl>
+        {registry.error && <Notice className="mt-5">{registry.error}</Notice>}
+        {registry.mode === 'chain' && registry.can_publish && (
+          <Button onClick={publish} disabled={busy || registry.busy} className="mt-6">
+            {registry.busy ? 'Đang chờ mạng xác nhận…' : registry.state === 'published' ? 'Kiểm tra lại bản công bố' : 'Công bố lên registry'}
+          </Button>
+        )}
+      </Card>
+
+      {evidence && (
+        <Card>
+          <h2 className="text-[18px] font-semibold">Bản đọc lại từ registry</h2>
+          <p className="text-[14px] text-ink-3 mt-0.5">
+            Holder và Verifier dùng đúng các giá trị này.
+            {evidence.read_at_block ? ` Đọc tại block ${evidence.read_at_block}.` : ''}
+          </p>
+          <dl className="mt-4">
+            {(
+              [
+                ['Schema', evidence.schema],
+                ['Credential definition', evidence.credential_definition],
+                ['Revocation registry', evidence.revocation_registry],
+                ['Status list', evidence.status_list],
+              ] as Array<[string, EvidenceEntry | null]>
+            )
+              .filter((entry): entry is [string, EvidenceEntry] => entry[1] !== null)
+              .map(([label, entry]) => (
+                <Row key={label} label={label}>
+                  <div className="flex flex-col gap-0.5">
+                    {entry.hash ? (
+                      <Hex value={entry.hash} />
+                    ) : entry.timestamp ? (
+                      <span>Cập nhật lúc {time(entry.timestamp)}</span>
+                    ) : (
+                      <Hex value={entry.id} />
+                    )}
+                    {(entry.block || entry.tx) && (
+                      <span className="text-[13px] text-ink-3">
+                        {entry.block ? `Block ${entry.block}` : ''}
+                        {entry.tx && (
+                          <>
+                            {entry.block ? ', ' : ''}
+                            <a className="link" href={link('tx', entry.tx) ?? undefined} target="_blank" rel="noreferrer">
+                              xem giao dịch
+                            </a>
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                </Row>
+              ))}
+            {evidence.status_list && (
+              <Row label="Đồng bộ thu hồi">
+                {evidence.status_list.sync === 'in-sync' ? (
+                  <span className="text-green">Khớp với Issuer</span>
+                ) : (
+                  <span className="text-amber">{evidence.status_list.sync}</span>
+                )}
+              </Row>
+            )}
+          </dl>
+        </Card>
+      )}
+
+      {registry.log.length > 0 && (
+        <Card>
+          <h2 className="text-[18px] font-semibold">Giao dịch đã gửi</h2>
+          <ul className="mt-3">
+            {registry.log.map((tx, i) => (
+              <li key={`${tx.hash}-${i}`} className="py-3 border-t border-line-2">
+                <div className="flex justify-between gap-4">
+                  <span className="text-[14px] font-medium">{tx.detail || tx.kind}</span>
+                  <Status status={tx.state} />
+                </div>
+                {tx.hash && <Hex value={tx.hash} href={link('tx', tx.hash)} />}
+                <div className="text-[13px] text-ink-3">
+                  {time(tx.at)}
+                  {tx.block ? `, block ${tx.block}` : ''}
+                  {tx.gas ? `, gas ${tx.gas}` : ''}
+                </div>
+                {tx.error && <div className="text-[13px] text-seal mt-1">{tx.error}</div>}
+              </li>
             ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function RequestDetail({
+  item,
+  busy,
+  act,
+}: {
+  item: Request
+  busy: boolean
+  act: (method: string, input?: object) => Promise<void>
+}) {
+  const [reason, setReason] = useState('')
+  const status = displayStatus(item)
+
+  return (
+    <div className="flex flex-col gap-6 min-w-0">
+      <Card>
+        <div className="flex justify-between gap-4 items-start flex-wrap">
+          <div className="min-w-0">
+            <h2 className="text-[22px] font-semibold tracking-[-0.02em]">{item.attributes.name}</h2>
+            <div className="text-[14px] text-ink-3 mt-0.5 truncate">
+              {item.email}, gửi lúc {time(item.created_at)}
+            </div>
           </div>
+          <Status status={status} className="text-[14px]" />
         </div>
-        {/* Registry sống trên chain là một chuyện, backend này có quyền ghi lên đó hay không là
-            chuyện khác. Nhật ký công bố nằm trên ổ đĩa, nên một bản deploy không có ổ đĩa bền sẽ
-            mãi báo "chưa công bố" dù schema đã nằm trên chain từ lâu. */}
-        {live && registry.onchain.matches_local_key === false && (
-          <div role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">
-            Khóa công khai trên chain khác khóa issuer đang ký, mọi proof sẽ bị từ chối. Đặt
-            ISSUER_CL_KEY_SEED đúng giá trị đã dùng lúc công bố.
-          </div>
-        )}
-        {!live && !registry.can_publish && (
-          <div className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-            Chưa cấu hình Sepolia cho backend. Cần SEPOLIA_RPC_URL, và ISSUER_PRIVATE_KEY nếu công
-            bố từ chính backend này.
-          </div>
-        )}
-        {live && registry.onchain.reachable === false && (
-          <div role="alert" className="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-            Không đọc được registry từ chain. Kiểm tra SEPOLIA_RPC_URL.
-          </div>
-        )}
-        {registry.error && (
-          <div role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">
-            {registry.error}
-          </div>
-        )}
-        {registry.can_publish && (
-          <button
-            onClick={publish}
-            disabled={busy || registry.busy}
-            className={`${button} mt-5`}
-          >
-            {registry.busy
-              ? 'Đang chờ mạng xác nhận…'
-              : registry.state === 'published'
-                ? 'Kiểm tra lại bản đăng ký'
-                : 'Công bố schema & khóa công khai'}
-          </button>
-        )}
-      </div>
-      <div className={section}>
-        <h3 className="font-medium">Bằng chứng trên blockchain</h3>
-        <p className="text-sm text-ink-3 mt-2">
-          Mỗi liên kết mở dữ liệu giao dịch thực trên Etherscan. Schema đã tồn tại sẽ được đọc và
-          đối chiếu, không tạo giao dịch trùng.
+
+        <h3 className="text-[15px] font-semibold mt-7">Đối chiếu với hồ sơ gốc</h3>
+        <p className="text-[13px] mt-0.5">
+          {item.database.found ? (
+            <span className="text-ink-3">Tìm thấy hồ sơ theo số định danh.</span>
+          ) : (
+            <span className="text-seal">Không có hồ sơ nào mang số định danh này.</span>
+          )}
+          {item.database.already_issued && item.status === 'pending' && <span className="text-amber"> Số này đã được cấp thẻ trước đó.</span>}
         </p>
-        {address && (
-          <a
-            target="_blank"
-            rel="noreferrer"
-            className="block text-blue font-mono text-xs break-all my-4"
-            href={addressUrl(address)}
-          >
-            Contract: {address} ↗
-          </a>
+        <div className="overflow-x-auto mt-3">
+          <table className="w-full text-[14px] text-left border-collapse min-w-[520px]">
+            <thead>
+              <tr className="text-[13px] text-ink-3 border-b border-line">
+                <th className="font-medium py-2 pr-3">Trường</th>
+                <th className="font-medium py-2 pr-3">Ví gửi</th>
+                <th className="font-medium py-2">Hồ sơ gốc</th>
+              </tr>
+            </thead>
+            <tbody>
+              {item.database.fields.map((f) => (
+                <tr key={f.name} className="border-b border-line-2">
+                  <td className="py-2.5 pr-3 text-ink-3 whitespace-nowrap">{FIELD_LABEL[f.name] ?? f.name}</td>
+                  <td className={cn('py-2.5 pr-3', f.name === 'cccd' && 'data')}>{f.submitted}</td>
+                  <td className={cn('py-2.5', f.matches ? 'text-ink' : 'text-seal font-medium', f.name === 'cccd' && 'data')}>
+                    {f.stored ?? 'Không có'}
+                    <span className={cn('ml-2', f.matches ? 'text-green' : 'text-seal')} aria-label={f.matches ? 'khớp' : 'không khớp'}>
+                      {f.matches ? '✓' : '≠'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      <Card>
+        <h3 className="text-[15px] font-semibold">Quyết định</h3>
+        {item.checks ? (
+          <ul className="mt-3 grid sm:grid-cols-3 gap-2">
+            {CHECKS.map(([key, label]) => (
+              <li
+                key={key}
+                className={cn(
+                  'text-[14px] rounded-[var(--radius-ctl)] px-3 py-2 border',
+                  item.checks?.[key] ? 'border-green-line bg-green-bg text-green' : 'border-seal/25 bg-seal-bg text-seal',
+                )}
+              >
+                {item.checks?.[key] ? '✓' : '×'} {label}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          item.status === 'pending' && <p className="text-[14px] text-ink-3 mt-1">Chạy kiểm tra trước khi ký.</p>
         )}
-        {Object.entries(registry.transactions).map(([key, tx]) => (
-          <div key={key} className="py-4 border-t border-line">
-            <div className="flex justify-between">
-              <span className="text-sm font-medium">
-                {(
-                  {
-                    deploy: 'Triển khai smart contract',
-                    schema: 'Đăng ký schema CCCD',
-                    credential_definition: 'Công bố khóa issuer',
-                  } as Record<string, string>
-                )[key] || key}
-              </span>
-              <Badge status={tx.state} />
+
+        {item.status === 'pending' && (
+          <>
+            <div className="flex flex-wrap gap-3 mt-5">
+              <Button variant="secondary" disabled={busy} onClick={() => void act('issuer.inspect', { id: item.id })}>
+                Kiểm tra hồ sơ
+              </Button>
+              <Button disabled={busy} onClick={() => void act('issuer.approve', { id: item.id })}>
+                {busy ? 'Đang xử lý…' : 'Duyệt và ký credential'}
+              </Button>
             </div>
-            <a
-              target="_blank"
-              rel="noreferrer"
-              className="block font-mono text-xs text-blue break-all mt-2"
-              href={txUrl(tx.hash)}
+            <form
+              className="mt-6 pt-5 border-t border-line-2 grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"
+              onSubmit={(e) => {
+                e.preventDefault()
+                void act('issuer.reject', { id: item.id, reason: reason || 'Issuer từ chối hồ sơ' })
+              }}
             >
-              {tx.hash} ↗
-            </a>
-            {tx.block && (
-              <div className="text-xs text-ink-4 mt-2">
-                Block {tx.block} · Gas {tx.gas}
-              </div>
-            )}
-          </div>
-        ))}
-        {schemaId && (
-          <div className="text-xs text-ink-3 break-all font-mono mt-4 space-y-2">
-            <div>
-              Schema ID:{' '}
-              {address ? (
-                <a className="text-blue" target="_blank" rel="noreferrer" href={readContractUrl(address)}>
-                  {schemaId} ↗
-                </a>
-              ) : (
-                schemaId
-              )}
-            </div>
-            <div>
-              Credential definition:{' '}
-              {address && credDefId ? (
-                <a className="text-blue" target="_blank" rel="noreferrer" href={readContractUrl(address)}>
-                  {credDefId} ↗
-                </a>
-              ) : (
-                credDefId
-              )}
-            </div>
-            {issuerAddress && (
-              <div>
-                Issuer:{' '}
-                <a className="text-blue" target="_blank" rel="noreferrer" href={addressUrl(issuerAddress)}>
-                  {issuerAddress} ↗
-                </a>
-              </div>
-            )}
-            {registry.schema_fingerprint && <div>Schema fingerprint: {registry.schema_fingerprint}</div>}
-          </div>
+              <Field label="Lý do từ chối" hint="(không bắt buộc)">
+                <input value={reason} onChange={(e) => setReason(e.target.value)} className="field" placeholder="Thông tin không khớp hồ sơ gốc" />
+              </Field>
+              <Button type="submit" variant="danger" disabled={busy}>
+                Từ chối hồ sơ
+              </Button>
+            </form>
+          </>
         )}
+
+        {item.status !== 'pending' && (
+          <p className="text-[14px] text-ink-3 mt-3">
+            {item.revoked_at
+              ? `Đã thu hồi lúc ${time(item.revoked_at)}. Các lần trình mới từ thẻ này sẽ bị từ chối.`
+              : item.status === 'issued'
+                ? 'Credential đã nằm trong ví người nhận.'
+                : item.status === 'signed'
+                  ? 'Đã ký. Đang chờ ví nhận credential.'
+                  : item.reason || 'Yêu cầu đã hết hạn. Người dùng cần gửi lại hồ sơ.'}
+          </p>
+        )}
+        {!item.revoked_at && item.status === 'issued' && item.revocable && (
+          <Button
+            variant="danger"
+            disabled={busy}
+            className="mt-4"
+            onClick={() => {
+              if (window.confirm(`Thu hồi thẻ của ${item.attributes.name}? Không hoàn tác được.`)) void act('issuer.revoke', { id: item.id })
+            }}
+          >
+            Thu hồi thẻ
+          </Button>
+        )}
+      </Card>
+
+      {item.events && item.events.length > 0 && (
+        <Card>
+          <h3 className="text-[15px] font-semibold">Nhật ký</h3>
+          <ol className="mt-3">
+            {item.events.map((event, i) => (
+              <li key={`${event.type}-${i}`} className="flex justify-between gap-4 py-2 border-t border-line-2 text-[14px]">
+                <span>{EVENT_LABEL[event.type] ?? event.type}</span>
+                <span className="text-ink-3 tabular-nums whitespace-nowrap">{time(event.at)}</span>
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+function IssuerLogin({ onToken }: { onToken: (token: string) => void }) {
+  const [entry, setEntry] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <div className="min-h-screen bg-bg-page text-ink flex flex-col items-center px-6 pt-6 pb-16">
+      <div className="w-full max-w-[1120px]">
+        <Brand role="Issuer" />
       </div>
+      <Card className="w-full max-w-[420px] mt-16">
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Đăng nhập cổng Issuer</h1>
+        <p className="text-[14px] text-ink-3 mt-1.5">Xét hồ sơ, ký và thu hồi thẻ căn cước số.</p>
+        <form
+          className="mt-6"
+          onSubmit={async (e) => {
+            e.preventDefault()
+            setBusy(true)
+            setError('')
+            try {
+              await rpcCall('issuer.list', {}, { issuerToken: entry })
+              sessionStorage.setItem('issuer-token', entry)
+              onToken(entry)
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Không đăng nhập được')
+            } finally {
+              setBusy(false)
+            }
+          }}
+        >
+          <Field label="Mã truy cập">
+            <input
+              autoComplete="current-password"
+              type="password"
+              required
+              value={entry}
+              onChange={(e) => setEntry(e.target.value)}
+              className="field"
+            />
+          </Field>
+          {error && <Notice className="mt-4">{error}</Notice>}
+          <Button type="submit" disabled={busy} className="w-full mt-5">
+            {busy ? 'Đang kiểm tra…' : 'Vào cổng Issuer'}
+          </Button>
+        </form>
+      </Card>
     </div>
   )
 }
 
 export function IssuerApp() {
   const [token, setToken] = useState(() => sessionStorage.getItem('issuer-token') || '')
-  const [entry, setEntry] = useState('')
   const [requests, setRequests] = useState<Request[]>([])
   const [registry, setRegistry] = useState<Registry | null>(null)
   const [selected, setSelected] = useState('')
   const [tab, setTab] = useState<'requests' | 'registry'>('requests')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [reason, setReason] = useState('')
 
-  const call = useCallback(
-    async <T,>(path: string, method = 'GET', body?: unknown): Promise<T> => {
-      const response = await fetch(`/api/issuer${path}`, {
-        method,
-        headers: { 'Content-Type': 'application/json', 'X-Issuer-Token': token },
-        body: body ? JSON.stringify(body) : undefined,
-      })
-      const data = await response.json()
-      if (!response.ok)
-        throw new Error(
-          typeof data.detail === 'string' ? data.detail : 'Không tải được dữ liệu issuer',
-        )
-      return data as T
-    },
-    [token],
-  )
+  const call = useCallback(<T,>(method: string, input?: object) => rpcCall<T>(method, input, { issuerToken: token }), [token])
 
   const refresh = useCallback(async () => {
-    const [items, chain] = await Promise.all([
-      call<Request[]>('/requests'),
-      call<Registry>('/registry'),
-    ])
+    const [items, chain] = await Promise.all([call<Request[]>('issuer.list'), call<Registry>('issuer.registry')])
     setRequests(items)
     setRegistry(chain)
   }, [call])
@@ -310,7 +516,7 @@ export function IssuerApp() {
       try {
         await refresh()
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : 'Lỗi kết nối')
+        if (active) setError(err instanceof Error ? err.message : 'Mất kết nối máy chủ')
       }
       if (active) timer = setTimeout(poll, 2000)
     }
@@ -321,12 +527,11 @@ export function IssuerApp() {
     }
   }, [token, refresh])
 
-  const item = requests.find((r) => r.id === selected) || requests[0]
-  const act = async (path: string, body?: unknown) => {
+  const act = async (method: string, input?: object) => {
     setBusy(true)
     setError('')
     try {
-      await call(path, 'POST', body)
+      await call(method, input)
       await refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thực hiện được thao tác')
@@ -335,98 +540,29 @@ export function IssuerApp() {
     }
   }
 
-  if (!token)
-    return (
-      <div className="min-h-screen bg-bg-page flex items-center justify-center p-6">
-        <form
-          className={`${section} w-full max-w-md`}
-          onSubmit={async (e) => {
-            e.preventDefault()
-            setBusy(true)
-            setError('')
-            try {
-              const r = await fetch('/api/issuer/requests', {
-                headers: { 'X-Issuer-Token': entry },
-              })
-              if (!r.ok) {
-                const data = await r.json()
-                throw new Error(data.detail)
-              }
-              sessionStorage.setItem('issuer-token', entry)
-              setToken(entry)
-            } catch (err) {
-              setError(err instanceof Error ? err.message : 'Lỗi đăng nhập')
-            } finally {
-              setBusy(false)
-            }
-          }}
-        >
-          <div className="font-mono text-xs tracking-widest text-ink-4">
-            NX CRED / ISSUER PORTAL
-          </div>
-          <h1 className="text-3xl font-medium tracking-tight mt-4">Cổng cấp danh tính</h1>
-          <p className="text-sm text-ink-3 mt-3 mb-6">
-            Tiếp nhận, đối chiếu hồ sơ và cấp chứng nhận danh tính.
-          </p>
-          <label className="text-sm">
-            Mã truy cập issuer
-            <input
-              autoComplete="current-password"
-              type="password"
-              required
-              value={entry}
-              onChange={(e) => setEntry(e.target.value)}
-              className="block w-full rounded-xl border border-line px-4 py-3 mt-2"
-            />
-          </label>
-          {error && (
-            <p role="alert" className="text-red-700 text-sm mt-3">
-              {error}
-            </p>
-          )}
-          <button disabled={busy} className={`${button} w-full mt-5`}>
-            {busy ? 'Đang kết nối…' : 'Vào cổng issuer'}
-          </button>
-          <a href="/" className="block mt-5 text-sm text-ink-3">
-            ← Trở về ví
-          </a>
-        </form>
-      </div>
-    )
+  if (!token) return <IssuerLogin onToken={setToken} />
+
+  const item = requests.find((r) => r.id === selected) || requests[0]
+  const pending = requests.filter((r) => r.status === 'pending').length
 
   return (
-    <div className="min-h-screen bg-bg-page text-ink md:flex">
-      <aside className="md:w-[232px] md:min-h-screen shrink-0 border-r border-line bg-white p-6 md:sticky md:top-0 md:h-screen flex flex-col">
-        <div className="font-semibold text-lg tracking-tight">
-          ◈ NX Cred <span className="text-ink-4 font-normal">Issuer</span>
-        </div>
-        <div className="font-mono text-[10px] text-ink-4 tracking-widest mt-2 mb-10">
-          IDENTITY AUTHORITY
-        </div>
-        <button
-          onClick={() => setTab('requests')}
-          className={`text-left rounded-xl px-4 py-3 text-sm mb-2 cursor-pointer ${tab === 'requests' ? 'bg-ink text-white' : 'text-ink-3'}`}
-        >
-          Hồ sơ chờ cấp{' '}
-          <span className="float-right">
-            {requests.filter((r) => r.status === 'pending').length}
-          </span>
-        </button>
-        <button
-          onClick={() => setTab('registry')}
-          className={`text-left rounded-xl px-4 py-3 text-sm cursor-pointer ${tab === 'registry' ? 'bg-ink text-white' : 'text-ink-3'}`}
-        >
-          Schema & blockchain
-        </button>
-        <div className="mt-auto pt-10 text-sm flex flex-col gap-4">
-          <a href="/" target="_blank" rel="noreferrer">
-            Mở ví ↗
+    <PortalShell
+      role="Issuer"
+      nav={[
+        { key: 'requests', label: 'Hồ sơ cấp thẻ', active: tab === 'requests', count: pending, onClick: () => setTab('requests') },
+        { key: 'registry', label: 'Registry', active: tab === 'registry', onClick: () => setTab('registry') },
+      ]}
+      footer={
+        <div className="flex flex-col items-start gap-2 text-[14px]">
+          <a href="/" target="_blank" rel="noreferrer" className="text-ink-3 hover:text-ink">
+            Mở ví
           </a>
-          <a href="/verifier" target="_blank" rel="noreferrer">
-            Mở verifier ↗
+          <a href="/verifier" target="_blank" rel="noreferrer" className="text-ink-3 hover:text-ink">
+            Mở cổng Verifier
           </a>
           <button
-            className="text-left text-ink-4 cursor-pointer"
+            type="button"
+            className="text-ink-3 hover:text-ink underline underline-offset-4 mt-2"
             onClick={() => {
               sessionStorage.removeItem('issuer-token')
               setToken('')
@@ -434,212 +570,65 @@ export function IssuerApp() {
               setRegistry(null)
             }}
           >
-            Đăng xuất issuer
+            Đăng xuất
           </button>
         </div>
-      </aside>
-      <main className="p-6 lg:p-10 min-w-0 flex-1 max-w-[1440px]">
-        <div className="flex justify-between items-start gap-5 mb-8">
-          <div>
-            <div className="font-mono text-[10px] text-ink-4 tracking-widest">
-              ISSUANCE WORKSPACE
-            </div>
-            <h1 className="text-3xl tracking-tight font-medium mt-2">
-              {tab === 'requests' ? 'Xét duyệt và cấp chứng nhận' : 'Đăng ký công khai'}
-            </h1>
-            <p className="text-sm text-ink-3 mt-2">
-              {tab === 'requests'
-                ? 'Yêu cầu được gửi từ tài khoản ví sau bước xác nhận eKYC.'
-                : 'Nguồn schema và khóa kiểm chứng cho verifier.'}
-            </p>
-          </div>
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault()
-              setTab('registry')
-            }}
-            className="shrink-0"
-          >
-            <Badge status={registryState(registry)} />
-          </a>
-        </div>
-        {error && (
-          <div
-            role="alert"
-            className="mb-5 rounded-xl bg-red-50 border border-red-100 p-4 text-sm text-red-700"
-          >
-            {error}
-            <button onClick={() => setError('')} className="float-right cursor-pointer">
-              ×
-            </button>
-          </div>
-        )}
-        {tab === 'registry' ? (
-          <Blockchain
-            registry={registry}
-            busy={busy}
-            publish={() => void act('/registry/publish')}
-          />
-        ) : (
-          <>
-            <div className="grid grid-cols-3 gap-4 mb-6">
-              {[
-                ['Chờ duyệt', requests.filter((r) => r.status === 'pending').length],
-                ['Đã ký', requests.filter((r) => ['signed', 'issued'].includes(r.status)).length],
-                ['Đã về ví', requests.filter((r) => r.status === 'issued').length],
-              ].map(([label, count]) => (
-                <div key={label} className={`${section} !p-5`}>
-                  <div className="text-xs text-ink-4">{label}</div>
-                  <div className="text-3xl mt-2">{count}</div>
-                </div>
-              ))}
-            </div>
-            <div className="grid xl:grid-cols-[280px_minmax(0,1fr)] gap-5 items-start">
-              <div className={`${section} !p-3`}>
-                <div className="text-xs text-ink-4 px-3 py-2">YÊU CẦU TỪ VÍ</div>
-                {requests.length === 0 && (
-                  <p className="p-4 text-sm text-ink-3 leading-relaxed">
-                    Chưa có hồ sơ. Mở ví, đăng nhập và hoàn tất eKYC để gửi yêu cầu tới đây.
-                  </p>
-                )}
+      }
+    >
+      {error && (
+        <Notice className="mb-6" onDismiss={() => setError('')}>
+          {error}
+        </Notice>
+      )}
+
+      {tab === 'registry' ? (
+        <>
+          <PageTitle title="Registry" description="Schema và khóa công khai mà Holder và Verifier đọc để kiểm tra thẻ." />
+          <RegistryView registry={registry} busy={busy} publish={() => void act('issuer.publish')} />
+        </>
+      ) : (
+        <>
+          <PageTitle title="Hồ sơ cấp thẻ" description="Ví gửi hồ sơ sau bước quét CCCD. Đối chiếu, rồi ký hoặc từ chối." />
+          {requests.length === 0 ? (
+            <Card sunken>
+              <p className="text-[15px]">Chưa có hồ sơ nào.</p>
+              <p className="text-[14px] text-ink-3 mt-1">
+                Mở{' '}
+                <a href="/" target="_blank" rel="noreferrer" className="link">
+                  ví
+                </a>
+                , đăng nhập và xác minh căn cước để gửi hồ sơ tới đây.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid xl:grid-cols-[280px_minmax(0,1fr)] gap-6 items-start">
+              <ul className="panel divide-y divide-line-2 overflow-hidden" aria-label="Danh sách hồ sơ">
                 {requests.map((r) => (
-                  <button
-                    key={r.id}
-                    onClick={() => {
-                      setSelected(r.id)
-                      setReason('')
-                    }}
-                    className={`block text-left w-full rounded-xl p-3 my-1 cursor-pointer ${r.id === item?.id ? 'bg-bg-page' : 'hover:bg-bg-sunken'}`}
-                  >
-                    <div className="font-medium text-sm truncate">{r.attributes.name}</div>
-                    <div className="text-xs text-ink-4 truncate mt-1 mb-2">{r.email}</div>
-                    <Badge status={r.status} />
-                  </button>
+                  <li key={r.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(r.id)}
+                      aria-current={r.id === item?.id ? 'true' : undefined}
+                      className={cn(
+                        'relative block w-full text-left px-4 py-3 transition-colors',
+                        r.id === item?.id ? 'bg-bg-sunken' : 'hover:bg-bg-sunken',
+                      )}
+                    >
+                      {r.id === item?.id && <span className="absolute left-0 top-3 bottom-3 w-[3px] rounded-full bg-seal" aria-hidden />}
+                      <div className="flex justify-between gap-3">
+                        <span className="font-medium text-[14px] truncate">{r.attributes.name}</span>
+                        <Status status={displayStatus(r)} />
+                      </div>
+                      <div className="text-[13px] text-ink-3 truncate">{r.email}</div>
+                    </button>
+                  </li>
                 ))}
-              </div>
-              {item && (
-                <div className="space-y-5">
-                  <div className={section}>
-                    <div className="flex justify-between gap-4">
-                      <div>
-                        <h2 className="text-xl font-medium">{item.attributes.name}</h2>
-                        <div className="text-xs text-ink-4 mt-1">
-                          {item.email} · {new Date(item.created_at * 1000).toLocaleString('vi-VN')}
-                        </div>
-                      </div>
-                      <Badge status={item.status} />
-                    </div>
-                    <h3 className="mt-6 text-sm font-medium">Đối chiếu hồ sơ</h3>
-                    <div className="mt-4">
-                      <div className="text-xs text-ink-3 mb-4">
-                        Dữ liệu đối chiếu ·{' '}
-                        {item.database.found ? 'Tìm thấy hồ sơ' : 'Không tìm thấy CCCD'}
-                        {item.database.already_issued ? ' · Đã cấp chứng nhận' : ''}
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left">
-                          <thead className="text-[11px] text-ink-4">
-                            <tr>
-                              <th className="py-2">Thuộc tính</th>
-                              <th>Ví gửi</th>
-                              <th>CSDL issuer</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {item.database.fields.map((f) => (
-                              <tr key={f.name} className="border-t border-line">
-                                <td className="py-3 pr-3 text-ink-3">{fieldLabels[f.name]}</td>
-                                <td className="pr-3">{f.submitted}</td>
-                                <td className={f.matches ? 'text-green' : 'text-red-700'}>
-                                  {f.stored ?? 'Không có'} {f.matches ? '✓' : '≠'}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
-                  </div>
-                  <div className={section}>
-                    <h3 className="font-medium">Xét duyệt hồ sơ</h3>
-                    <p className="mt-3 text-sm text-ink-3">
-                      Hệ thống tự kiểm tra hồ sơ và tính hợp lệ của yêu cầu trước khi cấp.
-                    </p>
-                    {item.checks && (
-                      <div className="grid sm:grid-cols-2 gap-3 mt-4">
-                        {(
-                          [
-                            ['database', 'Hồ sơ khớp CSDL'],
-                            ['not_issued', 'CCCD chưa được cấp'],
-                            ['nonce', 'Phiên yêu cầu hợp lệ'],
-                            ['proof', 'Bằng chứng của yêu cầu hợp lệ'],
-                          ] as const
-                        ).map(([key, label]) => (
-                          <div key={key} className="rounded-xl bg-bg-sunken p-3 text-sm">
-                            <span
-                              className={
-                                item.checks
-                                  ? item.checks[key]
-                                    ? 'text-green'
-                                    : 'text-red-700'
-                                  : 'text-ink-4'
-                              }
-                            >
-                              {item.checks ? (item.checks[key] ? '✓' : '✕') : '○'}
-                            </span>{' '}
-                            {label}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    {item.status === 'pending' ? (
-                      <>
-                        <div className="flex flex-wrap gap-3 mt-5">
-                          <button
-                            disabled={busy}
-                            onClick={() => void act(`/requests/${item.id}/approve`)}
-                            className={button}
-                          >
-                            {busy ? 'Đang xử lý…' : 'Duyệt và cấp chứng nhận'}
-                          </button>
-                        </div>
-                        <div className="flex gap-2 mt-4">
-                          <input
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            placeholder="Lý do từ chối (nếu có)"
-                            className="min-w-0 flex-1 border border-line rounded-xl px-3 text-sm"
-                          />
-                          <button
-                            disabled={busy}
-                            className="rounded-xl px-4 py-3 text-sm text-red-700 border border-red-100 cursor-pointer"
-                            onClick={() =>
-                              void act(`/requests/${item.id}/reject`, {
-                                reason: reason || 'Issuer từ chối hồ sơ',
-                              })
-                            }
-                          >
-                            Từ chối
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <p className="text-sm text-ink-3 mt-4">
-                        {item.status === 'issued'
-                          ? 'Chứng nhận đã được lưu vào ví người nhận.'
-                          : item.status === 'signed'
-                            ? 'Đã duyệt cấp chứng nhận. Đang chờ ví nhận.'
-                            : item.reason || 'Yêu cầu đã hết hạn. Người dùng cần gửi lại hồ sơ.'}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              )}
+              </ul>
+              {item && <RequestDetail key={item.id} item={item} busy={busy} act={act} />}
             </div>
-          </>
-        )}
-      </main>
-    </div>
+          )}
+        </>
+      )}
+    </PortalShell>
   )
 }

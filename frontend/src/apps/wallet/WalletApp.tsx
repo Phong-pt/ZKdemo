@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { connectSession } from '@/lib/realtimeSession'
 import { apiClient, setAuthToken, type IdentityAttributes } from '@/services/apiClient'
 import { authService, isTokenExpired, type GoogleAccount } from '@/services/authService'
-import { kycService } from '@/services/kycService'
+import { kycService, toVerifiedIdentity } from '@/services/kycService'
+import { Notice } from '@/components/primitives'
 import { walletService } from '@/services/walletService'
 import { IdentityCardModal } from './components/IdentityCardModal'
 import { Header } from './components/Header'
@@ -23,16 +24,10 @@ import { WalletDashboard } from './screens/WalletDashboard'
 import {
   createInitialWalletState,
   EMPTY_IDENTITY_FORM,
-  STAGE_LABELS,
   type IdentityForm,
   type WalletState,
 } from './types'
 
-const PRODUCT_NAME = 'NX Cred'
-
-// Phiên đăng nhập sống qua việc tải lại trang. Mốc thời gian được làm mới đều đặn khi tab còn
-// mở, nên thực tế TTL này tính từ lúc người dùng đóng tab: quay lại trong vòng năm phút thì vẫn
-// còn phiên, lâu hơn thì phải đăng nhập lại. Bấm Sign out là xoá ngay lập tức.
 const SESSION_KEY = 'nxcred-wallet-session'
 const SESSION_TTL_MS = 5 * 60 * 1000
 const SESSION_HEARTBEAT_MS = 30 * 1000
@@ -57,7 +52,7 @@ function saveSession(account: GoogleAccount | null): void {
     if (account) localStorage.setItem(SESSION_KEY, JSON.stringify({ account, savedAt: Date.now() }))
     else localStorage.removeItem(SESSION_KEY)
   } catch {
-    // Tab ẩn danh chặn localStorage: phiên chỉ sống trong bộ nhớ, tải lại trang là mất.
+    return
   }
 }
 
@@ -82,7 +77,6 @@ export function WalletApp() {
 
   useEffect(() => () => { clearTimers(); issuanceAbort.current?.abort() }, [clearTimers])
 
-  // Tab còn mở thì phiên còn sống; TTL chỉ bắt đầu đếm từ lúc đóng tab.
   useEffect(() => {
     if (!state.account) return
     const timer = window.setInterval(
@@ -91,15 +85,6 @@ export function WalletApp() {
     )
     return () => window.clearInterval(timer)
   }, [state.account])
-
-  const restart = useCallback(() => {
-    issuanceAbort.current?.abort()
-    requestId.current += 1
-    clearTimers()
-    saveSession(null)
-    setAuthToken(null)
-    setState(createInitialWalletState())
-  }, [clearTimers])
 
   const startGoogle = useCallback(() => {
     setState((s) => ({ ...s, step: 'google' }))
@@ -113,9 +98,6 @@ export function WalletApp() {
       setAuthToken(account.token)
       saveSession(account)
       setState((s) => ({ ...s, step: 'signedin', account }))
-      // Ví và passkey gắn với tài khoản Google ở phía máy chủ, không gắn với trình duyệt. Nhờ vậy
-      // đăng nhập từ điện thoại hay máy khác vẫn bị đòi đúng passkey đã đăng ký, thay vì được cài
-      // ví mới — muốn vào thì phải có thiết bị giữ passkey đó (WebAuthn lo phần quét chéo thiết bị).
       apiClient
         .me()
         .then((me) => {
@@ -126,20 +108,13 @@ export function WalletApp() {
             setState((s) => ({
               ...s,
               step: next,
+              hasPasskey: me.has_passkey,
+              credentialRevoked: me.credential_revoked === true,
               loadError: null,
-              verifiedIdentity: identity
-                ? {
-                    name: identity.name,
-                    dob: identity.dob,
-                    nationality: identity.nationality,
-                    document: 'National ID (CCCD)',
-                  }
-                : null,
+              verifiedIdentity: identity ? toVerifiedIdentity(identity) : null,
             })),
           )
         })
-        // Hỏi máy chủ hỏng thì dừng lại chứ tuyệt đối không mặc định cho cài ví mới: đúng lúc đó
-        // là lúc ta không biết tài khoản đã có ví hay chưa, cho qua là mở toang cửa.
         .catch((err: unknown) => {
           if (requestId.current !== id) return
           const message = err instanceof Error ? err.message : 'Không kết nối được máy chủ'
@@ -149,16 +124,12 @@ export function WalletApp() {
     [after, clearTimers],
   )
 
-  // Mở lại trang thì lấy phiên cũ ra dùng tiếp thay vì bắt đăng nhập lại từ đầu.
   useEffect(() => {
     const stored = loadSession()
     if (stored) onAccount(stored)
-    // Chỉ chạy đúng một lần lúc mở trang.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Đăng xuất chỉ rời phiên; credential của tài khoản đó vẫn nằm nguyên trong ví phía máy chủ,
-  // đăng nhập lại là thấy lại thẻ. Muốn xoá sạch mọi ví thì dùng "Restart demo".
   const signOut = useCallback(() => {
     issuanceAbort.current?.abort()
     requestId.current += 1
@@ -191,7 +162,7 @@ export function WalletApp() {
 
   const submitPassword = useCallback(() => {
     setState((s) => {
-      if (s.pw.length >= 8 && s.pw === s.pw2) return { ...s, step: 'passkey' }
+      if (s.pw.length >= 8 && s.pw === s.pw2) return { ...s, step: 'passkey', pw: '', pw2: '' }
       return s
     })
   }, [])
@@ -243,23 +214,21 @@ export function WalletApp() {
     try {
       const me = await apiClient.me()
       if (requestId.current !== id) return
-      setState(s => ({...s, step: 'wallet', passkey: 'idle', loadError: null,
-        verifiedIdentity: me.identity ? { name: me.identity.name, dob: me.identity.dob,
-          nationality: me.identity.nationality, document: 'National ID (CCCD)' } : null }))
+      setState(s => ({...s, step: 'wallet', passkey: 'idle', hasPasskey: me.has_passkey, loadError: null,
+        credentialRevoked: me.credential_revoked === true,
+        verifiedIdentity: me.identity ? toVerifiedIdentity(me.identity) : null }))
     } catch (err) {
       if (requestId.current === id) setState(s => ({...s, passkey: 'idle', passkeyError: err instanceof Error ? err.message : 'Không đọc được ví'}))
     }
   }, [])
 
-  // Máy không có thiết bị xác thực thì vẫn coi là đã cài ví, chỉ không có passkey để mở khoá —
-  // lần đăng nhập sau vào thẳng ví thay vì bắt cài lại từ đầu.
   const skipPasskey = useCallback(async () => {
     passkeyAbort.current?.abort()
     const id = requestId.current
     try {
       await apiClient.passkeySkip()
       if (requestId.current !== id) return
-      setState((s) => ({ ...s, step: 'wallet', passkey: 'idle', passkeyError: null }))
+      setState((s) => ({ ...s, step: 'wallet', passkey: 'idle', hasPasskey: false, passkeyError: null }))
     } catch (err) {
       if (requestId.current !== id) return
       setState(s => ({...s, passkeyError: err instanceof Error ? err.message : 'Không thể tiếp tục'}))
@@ -280,9 +249,6 @@ export function WalletApp() {
     }))
   }, [])
 
-  // Mô phỏng đúng chuỗi sự kiện điện thoại đẩy về: nối máy, quét mặt trước kèm dữ liệu thẻ, mặt
-  // sau, khuôn mặt, xong. Dữ liệu là một hồ sơ thật trong cơ sở dữ liệu căn cước của issuer, nên
-  // bước duyệt ở cổng issuer vẫn đối chiếu từng trường như với thẻ quét thật.
   const simulateHandoff = useCallback(() => {
     const id = ++requestId.current
     setState((s) => ({ ...s, simulatingHandoff: true, handoffError: null }))
@@ -312,7 +278,6 @@ export function WalletApp() {
       } else if (event.type === 'front-captured') {
         const scanned = event.fields
         setState((s) => ({ ...s, marks: 2, identityForm: { ...EMPTY_IDENTITY_FORM, ...scanned } }))
-        // Quê quán và ngày hết hạn không nằm trong mã QR của thẻ, hỏi issuer theo số vừa quét.
         if (scanned.cccd) {
           apiClient
             .ekycLookup(scanned.cccd)
@@ -391,51 +356,30 @@ export function WalletApp() {
   const closeCard = useCallback(() => setState((s) => ({ ...s, cardOpen: false })), [])
 
   return (
-    <div className="min-h-screen bg-bg-page text-ink flex flex-col items-center gap-6 px-6 pt-7 pb-16">
-      <Header
-        productName={PRODUCT_NAME}
-        stageLabel={STAGE_LABELS[state.step]}
-        accountEmail={state.account?.email}
-        onRestart={restart}
-        onSignOut={signOut}
-      />
+    <div className="min-h-screen bg-bg-page text-ink flex flex-col items-center px-6 max-sm:px-4 pt-6 pb-20">
+      <Header accountEmail={state.account?.email} onSignOut={state.account ? signOut : undefined} />
 
       {state.step === 'landing' && <Landing onStartGoogle={startGoogle} />}
 
-      {state.step === 'google' && <GoogleModal productName={PRODUCT_NAME} onAccount={onAccount} />}
+      {state.step === 'google' && <GoogleModal onAccount={onAccount} />}
 
       {state.step === 'signedin' && state.account && <SignedIn account={state.account} />}
       {state.step === 'signedin' && state.loadError && (
-        <div className="text-sm text-center flex flex-col items-center gap-2">
-          <span style={{ color: '#B4763A' }}>
-            Không đọc được ví của tài khoản này: {state.loadError}
-          </span>
-          <div className="flex gap-4">
-            <button
-              type="button"
-              onClick={() => state.account && onAccount(state.account)}
-              className="text-ink-3 underline cursor-pointer"
-            >
+        <Notice className="w-full max-w-[420px] mt-4">
+          Không đọc được ví của tài khoản này: {state.loadError}
+          <div className="flex gap-4 mt-2">
+            <button type="button" onClick={() => state.account && onAccount(state.account)} className="underline">
               Thử lại
             </button>
-            <button
-              type="button"
-              onClick={signOut}
-              className="text-ink-3 underline cursor-pointer"
-            >
+            <button type="button" onClick={signOut} className="underline">
               Đăng nhập lại
             </button>
           </div>
-        </div>
+        </Notice>
       )}
 
       {state.step === 'install' && (
-        <InstallExtension
-          productName={PRODUCT_NAME}
-          install={state.install}
-          installPct={state.installPct}
-          onInstall={installWallet}
-        />
+        <InstallExtension install={state.install} installPct={state.installPct} onInstall={installWallet} />
       )}
 
       {state.step === 'password' && (
@@ -459,25 +403,31 @@ export function WalletApp() {
         />
       )}
       {(state.step === 'passkey' || state.step === 'unlock') && state.passkeyError && (
-        <div className="text-sm text-center -mt-2 flex flex-col items-center gap-2">
-          <span style={{ color: '#B4763A' }}>{state.passkeyError}</span>
-          {state.step === 'passkey' && <button type="button" onClick={skipPasskey} className="text-ink-3 underline cursor-pointer">
-            Máy này không có thiết bị xác thực — tiếp tục không dùng passkey (demo)
-          </button>}
-        </div>
+        <Notice className="w-full max-w-[440px] mt-4">
+          {state.passkeyError}
+          {state.step === 'passkey' && (
+            <button type="button" onClick={skipPasskey} className="block underline mt-2">
+              Tiếp tục không dùng passkey
+            </button>
+          )}
+        </Notice>
       )}
 
       {state.step === 'wallet' && state.account && (
         <WalletDashboard
           account={state.account}
           verifiedIdentity={state.verifiedIdentity}
+          hasPasskey={state.hasPasskey}
+          credentialRevoked={state.credentialRevoked}
           onStartKyc={startKyc}
           onOpenCard={openCard}
         />
       )}
-      {state.step === 'wallet' && state.loadError && <p role="alert" className="text-sm text-red-700">{state.loadError}. Hãy đăng nhập lại để tiếp tục.</p>}
-      {state.step === 'wallet' && state.cardOpen && state.account && state.verifiedIdentity && (
-        <IdentityCardModal account={state.account} identity={state.verifiedIdentity} onClose={closeCard} />
+      {state.step === 'wallet' && state.loadError && (
+        <Notice className="w-full max-w-[1120px] mt-6">{state.loadError}. Đăng nhập lại để tiếp tục.</Notice>
+      )}
+      {state.step === 'wallet' && state.cardOpen && state.verifiedIdentity && (
+        <IdentityCardModal identity={state.verifiedIdentity} hasPasskey={state.hasPasskey} onClose={closeCard} />
       )}
 
       {state.step === 'kycdoc' && <KycDocPicker onPickDocument={pickDocument} />}
@@ -501,7 +451,7 @@ export function WalletApp() {
       {state.step === 'processing' && (
         <Processing proc={state.proc} error={state.processingError} onRetry={() => startProcessing()} onEdit={editIssuance} />
       )}
-      {state.step === 'verified' && <Verified onOpenWallet={toWallet} />}
+      {state.step === 'verified' && <Verified identity={state.verifiedIdentity} onOpenWallet={toWallet} />}
     </div>
   )
 }

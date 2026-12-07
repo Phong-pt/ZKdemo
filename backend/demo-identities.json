@@ -1,0 +1,92 @@
+[
+  {
+    "cccd": "001190024518",
+    "name": "Nguyễn Thị Mai Anh",
+    "dob": "14/03/1990",
+    "sex": "Nữ",
+    "nationality": "Việt Nam",
+    "origin": "Hà Nội",
+    "residence": "Số 27, Phố Hàng Bông, Phường Hàng Gai, Quận Hoàn Kiếm, Hà Nội",
+    "expiry": "14/03/2030"
+  },
+  {
+    "cccd": "079098117632",
+    "name": "Trần Quốc Bảo",
+    "dob": "02/09/1998",
+    "sex": "Nam",
+    "nationality": "Việt Nam",
+    "origin": "Bến Tre",
+    "residence": "Số 145, Đường Nguyễn Thị Minh Khai, Phường Bến Nghé, Quận 1, TP Hồ Chí Minh",
+    "expiry": "02/09/2038"
+  },
+  {
+    "cccd": "031303456189",
+    "name": "Lê Thị Hồng Nhung",
+    "dob": "21/11/2003",
+    "sex": "Nữ",
+    "nationality": "Việt Nam",
+    "origin": "Hải Phòng",
+    "residence": "Số 8, Ngõ 45, Phố Lạch Tray, Phường Đằng Giang, Quận Ngô Quyền, Hải Phòng",
+    "expiry": "21/11/2028"
+  },
+  {
+    "cccd": "048087334271",
+    "name": "Võ Minh Hoàng",
+    "dob": "30/06/1987",
+    "sex": "Nam",
+    "nationality": "Việt Nam",
+    "origin": "Quảng Nam",
+    "residence": "Số 62, Đường Lê Duẩn, Phường Thạch Thang, Quận Hải Châu, Đà Nẵng",
+    "expiry": "30/06/2027"
+  },
+  {
+    "cccd": "040195778420",
+    "name": "Hoàng Thị Thu Hà",
+    "dob": "08/02/1995",
+    "sex": "Nữ",
+    "nationality": "Việt Nam",
+    "origin": "Nghệ An",
+    "residence": "Xóm 5, Xã Nghi Phú, Thành phố Vinh, Nghệ An",
+    "expiry": "08/02/2035"
+  },
+  {
+    "cccd": "092202669537",
+    "name": "Đặng Gia Huy",
+    "dob": "17/07/2002",
+    "sex": "Nam",
+    "nationality": "Việt Nam",
+    "origin": "Cần Thơ",
+    "residence": "Số 12, Đường 3 Tháng 2, Phường Xuân Khánh, Quận Ninh Kiều, Cần Thơ",
+    "expiry": "17/07/2027"
+  },
+  {
+    "cccd": "025093812064",
+    "name": "Bùi Văn Khánh",
+    "dob": "25/12/1993",
+    "sex": "Nam",
+    "nationality": "Việt Nam",
+    "origin": "Phú Thọ",
+    "residence": "Khu 3, Xã Sơn Vi, Huyện Lâm Thao, Phú Thọ",
+    "expiry": "25/12/2033"
+  },
+  {
+    "cccd": "056196045983",
+    "name": "Ngô Thị Lan Phương",
+    "dob": "03/08/1996",
+    "sex": "Nữ",
+    "nationality": "Việt Nam",
+    "origin": "Khánh Hòa",
+    "residence": "Số 90, Đường Trần Phú, Phường Lộc Thọ, Thành phố Nha Trang, Khánh Hòa",
+    "expiry": "03/08/2036"
+  },
+  {
+    "cccd": "027304551728",
+    "name": "Dương Thị Ngọc Ánh",
+    "dob": "12/04/2004",
+    "sex": "Nữ",
+    "nationality": "Việt Nam",
+    "origin": "Bắc Ninh",
+    "residence": "Khu phố Tiền An, Phường Tiền An, Thành phố Bắc Ninh, Bắc Ninh",
+    "expiry": "12/04/2029"
+  }
+]

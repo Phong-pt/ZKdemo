@@ -5,7 +5,7 @@ export interface RealtimeSession<T> {
 
 export function connectSession<T>(sessionId: string, onMessage: (event: T) => void): RealtimeSession<T> {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  const ws = new WebSocket(`${protocol}://${window.location.host}/api/session/${sessionId}/ws`)
+  const ws = new WebSocket(`${protocol}://${window.location.host}/handoff/${encodeURIComponent(sessionId)}`)
   const queue: T[] = []
 
   ws.addEventListener('open', () => {
@@ -19,7 +19,7 @@ export function connectSession<T>(sessionId: string, onMessage: (event: T) => vo
     try {
       onMessage(JSON.parse(e.data as string) as T)
     } catch {
-      // ignore malformed messages
+      return
     }
   })
 

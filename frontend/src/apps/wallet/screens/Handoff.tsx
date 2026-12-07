@@ -1,4 +1,4 @@
-import { Card, MonoLabel } from '@/components/primitives'
+import { Button, Card, Notice, StepList } from '@/components/primitives'
 import { KycProgressHeader } from '../components/KycProgressHeader'
 import { QrCode } from '../components/QrCode'
 import { mobileCaptureUrl } from '../handoffProtocol'
@@ -11,89 +11,45 @@ export interface HandoffProps {
   onSimulate: () => void
 }
 
-function mark(index: number, current: number): [string, string] {
-  if (current > index) return ['✓', '#17795E']
-  if (current === index) return ['●', '#16171A']
-  return ['○', '#B4B6BC']
-}
-
-const CHECKLIST_LABELS = [
-  'Connected to phone',
-  'Front side scanned',
-  'Back side scanned',
-  'Face verification',
-  'Secure verification',
-]
+const STEPS = ['Điện thoại đã kết nối', 'Quét mặt trước', 'Quét mặt sau', 'Chụp khuôn mặt', 'Gửi kết quả về máy tính']
 
 export function Handoff({ sessionId, marks, simulating, error, onSimulate }: HandoffProps) {
   const url = mobileCaptureUrl(sessionId)
   const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname)
-  const syncWidth = 50 + marks * 10
-  const syncStatus =
-    marks === 0 ? 'Waiting for phone…' : marks < 5 ? 'Identity verification in progress' : 'Handing back to desktop…'
 
   return (
-    <Card
-      elevated
-      padding="none"
-      className="w-full max-w-[720px] overflow-hidden"
-      style={{ borderRadius: 26, boxShadow: '0 30px 60px -45px rgba(20,22,28,.3)' }}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: 'easeOut' }}
-    >
-      <KycProgressHeader step={2} total={3} widthPercentOverride={syncWidth} widthTransitionMs={500} />
+    <Card padding="none" className="w-full max-w-[720px] mt-6 overflow-hidden">
+      <KycProgressHeader step={2} total={3} widthPercentOverride={50 + marks * 10} widthTransitionMs={500} />
 
-      <div className="px-8 py-10">
-        <div className="text-[26px] font-medium tracking-[-0.028em]">Continue on your phone</div>
-        <div className="text-sm text-ink-3 mt-2.5 leading-[1.55] max-w-[420px]">
-          Scan this QR code with your phone's camera to open the capture page there. Document scanning
-          requires a phone camera.
-        </div>
+      <div className="px-8 max-sm:px-5 py-8">
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Quét thẻ bằng điện thoại</h1>
+        <p className="text-[14px] text-ink-3 mt-1.5 max-w-[460px]">
+          Mở camera điện thoại và quét mã này. Ảnh chụp ở lại trên điện thoại, chỉ các trường chữ được gửi về đây.
+        </p>
 
-        <div className="flex gap-7 mt-7 flex-wrap items-start">
-          <div className="p-4 border border-line rounded-[18px] bg-bg-surface">
-            <QrCode value={url} size={200} />
+        <div className="grid sm:grid-cols-[auto_minmax(0,1fr)] gap-8 mt-7 items-start">
+          <div className="p-3 border border-line rounded-[var(--radius-ctl)] bg-white w-fit">
+            <QrCode value={url} size={196} />
           </div>
-          <div className="flex-1 basis-[220px] min-w-[200px]">
-            <MonoLabel>Open on phone</MonoLabel>
-            <div className="text-xs text-ink-3 mt-2 break-all">{url}</div>
-            <div className="h-px bg-line-2 my-5" />
-            <div className="flex flex-col gap-3">
-              {CHECKLIST_LABELS.map((label, i) => {
-                const [icon, color] = mark(i + 1, marks)
-                return (
-                  <div key={label} className="flex items-center gap-2.5 text-sm" style={{ color }}>
-                    {icon} {label}
-                  </div>
-                )
-              })}
-            </div>
-            <div className="mt-[22px] flex items-center gap-2.5 text-[13px] text-ink-3">
-              <span className="w-2 h-2 rounded-full bg-blue animate-[breathe_1.4s_ease-in-out_infinite] inline-block" />
-              {syncStatus}
-            </div>
+          <div>
+            <StepList steps={STEPS} current={marks + 1} />
+            <a href={url} className="data text-[12px] text-ink-4 break-all block mt-5">
+              {url}
+            </a>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onSimulate}
-          disabled={simulating || marks > 0}
-          className="w-full mt-8 py-3.5 border border-line rounded-[13px] text-sm text-ink-3 bg-bg-surface transition-[border-color,color,transform] duration-150 ease-out hover:border-ink hover:text-ink hover:-translate-y-0.5 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:translate-y-0 cursor-pointer"
-        >
-          {simulating ? 'Đang mô phỏng…' : 'Mô phỏng đã quét bằng điện thoại'}
-        </button>
-        {error && (
-          <div role="alert" className="text-[13px] mt-3" style={{ color: '#B4763A' }}>
-            {error}
-          </div>
-        )}
 
+        <div className="mt-8 pt-6 border-t border-line-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Button variant="secondary" onClick={onSimulate} disabled={simulating || marks > 0}>
+            {simulating ? 'Đang nạp hồ sơ mẫu…' : 'Dùng hồ sơ mẫu'}
+          </Button>
+          <span className="text-[13px] text-ink-3">Nạp một CCCD có sẵn trong cơ sở dữ liệu của Issuer.</span>
+        </div>
+        {error && <Notice className="mt-4">{error}</Notice>}
         {isLocalhost && (
-          <div className="text-xs text-ink-5 mt-7">
-            Bạn đang mở trang ở "localhost" nên điện thoại không mở được link này — chạy qua địa chỉ
-            mạng nội bộ của máy, hoặc dùng bản deploy công khai.
-          </div>
+          <Notice tone="warn" className="mt-4">
+            Điện thoại không mở được địa chỉ localhost. Truy cập trang này qua IP mạng nội bộ để quét bằng thẻ thật.
+          </Notice>
         )}
       </div>
     </Card>

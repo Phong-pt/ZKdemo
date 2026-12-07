@@ -1,4 +1,4 @@
-import { Card } from '@/components/primitives'
+import { Button, Card, Field } from '@/components/primitives'
 import { KycProgressHeader } from '../components/KycProgressHeader'
 import type { IdentityForm } from '../types'
 
@@ -9,78 +9,61 @@ export interface KycReviewProps {
   onSubmit: () => void
 }
 
-const FIELDS: Array<[key: keyof IdentityForm, label: string, placeholder: string]> = [
-  ['cccd', 'Số / No.', '012345678901'],
-  ['name', 'Họ và tên / Full name', 'NGUYEN VAN A'],
-  ['dob', 'Ngày sinh / Date of birth', '01/01/1990'],
-  ['sex', 'Giới tính / Sex', 'Nam'],
-  ['nationality', 'Quốc tịch / Nationality', 'Việt Nam'],
-  ['origin', 'Quê quán / Place of origin', 'Tỉnh, thành phố'],
-  ['residence', 'Nơi thường trú / Place of residence', 'Địa chỉ thường trú'],
-  ['expiry', 'Có giá trị đến / Date of expiry', '01/01/2030'],
+const FIELDS: Array<[key: keyof IdentityForm, label: string, placeholder: string, wide?: boolean]> = [
+  ['cccd', 'Số định danh', '012345678901'],
+  ['name', 'Họ và tên', 'NGUYỄN VĂN A'],
+  ['dob', 'Ngày sinh', '01/01/1990'],
+  ['sex', 'Giới tính', 'Nam'],
+  ['nationality', 'Quốc tịch', 'Việt Nam'],
+  ['expiry', 'Có giá trị đến', '01/01/2030'],
+  ['origin', 'Quê quán', 'Xã, tỉnh', true],
+  ['residence', 'Nơi thường trú', 'Số nhà, đường, phường, tỉnh', true],
 ]
-
-const inputClass =
-  'w-full px-[15px] py-3.5 border border-line rounded-xl text-sm bg-bg-sunken transition-colors duration-150 ease-out focus:outline-none focus:border-blue'
 
 export function KycReview({ form, onChange, onRetake, onSubmit }: KycReviewProps) {
   const complete = Object.values(form).every((value) => value.trim().length > 0)
 
   return (
-    <Card
-      elevated
-      padding="none"
-      className="w-full max-w-[680px] overflow-hidden"
-      style={{ borderRadius: 26, boxShadow: '0 30px 60px -45px rgba(20,22,28,.3)' }}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: 'easeOut' }}
-    >
+    <Card padding="none" className="w-full max-w-[720px] mt-6 overflow-hidden">
       <KycProgressHeader step={3} total={3} />
 
-      <div className="px-8 py-9">
-        <div className="text-[26px] font-medium tracking-[-0.028em]">Confirm your details</div>
-        <div className="text-sm text-ink-3 mt-2.5">
-          We read this from your ID automatically — fix anything that isn't right before continuing.
-        </div>
-
-        <div className="flex gap-4 mt-5 items-center flex-wrap">
-          <div className="text-[13px] text-ink-4">
-            Ảnh chụp không rời khỏi điện thoại và không được lưu lại.
+      <form
+        className="px-8 max-sm:px-5 py-8"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (complete) onSubmit()
+        }}
+      >
+        <div className="flex justify-between items-start gap-4 flex-wrap">
+          <div>
+            <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Kiểm tra thông tin trên thẻ</h1>
+            <p className="text-[14px] text-ink-3 mt-1.5">Sửa trường nào đọc sai. Issuer sẽ đối chiếu từng trường với hồ sơ gốc.</p>
           </div>
-          <button
-            type="button"
-            onClick={onRetake}
-            className="text-[13px] text-ink-3 cursor-pointer self-center transition-colors duration-150 ease-out hover:text-ink"
-          >
-            Scan again
-          </button>
+          <Button variant="ghost" size="sm" onClick={onRetake}>
+            Quét lại
+          </Button>
         </div>
 
-        <div className="mt-7 flex flex-col gap-3.5">
-          {FIELDS.map(([key, label, placeholder]) => (
-            <div key={key}>
-              <div className="text-[13px] font-medium mb-2">{label}</div>
-              <input
-                value={form[key]}
-                placeholder={placeholder}
-                onChange={(e) => onChange(key, e.target.value)}
-                className={inputClass}
-              />
+        <div className="mt-7 grid sm:grid-cols-2 gap-x-5 gap-y-4">
+          {FIELDS.map(([key, label, placeholder, wide]) => (
+            <div key={key} className={wide ? 'sm:col-span-2' : undefined}>
+              <Field label={label}>
+                <input
+                  value={form[key]}
+                  placeholder={placeholder}
+                  onChange={(e) => onChange(key, e.target.value)}
+                  className={key === 'cccd' ? 'field font-mono' : 'field'}
+                  inputMode={key === 'cccd' ? 'numeric' : undefined}
+                />
+              </Field>
             </div>
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={onSubmit}
-          disabled={!complete}
-          className="w-full mt-7 text-center text-white py-3.5 rounded-[13px] text-[15px] font-medium transition-colors duration-150 ease-out"
-          style={{ background: complete ? '#16171A' : '#C9C9C3', cursor: complete ? 'pointer' : 'not-allowed' }}
-        >
-          Confirm & continue
-        </button>
-      </div>
+        <Button type="submit" disabled={!complete} className="w-full mt-8">
+          Gửi hồ sơ cho Issuer
+        </Button>
+      </form>
     </Card>
   )
 }

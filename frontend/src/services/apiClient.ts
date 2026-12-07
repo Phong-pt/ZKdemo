@@ -1,3 +1,5 @@
+import { rpcCall } from './rpc'
+
 export interface IdentityAttributes {
   cccd: string
   name: string
@@ -7,11 +9,6 @@ export interface IdentityAttributes {
   origin: string
   residence: string
   expiry: string
-}
-
-export interface IssueResponse {
-  issued: boolean
-  identity: Record<string, string>
 }
 
 export interface IssuanceRequest {
@@ -26,14 +23,17 @@ export interface VerifyResponse {
   revealed: Record<string, string>
 }
 
+export type ProofFormat = 'anoncreds' | 'w3c-vc'
+
 export interface VerificationSession {
   id: string
   name: string
-  // Tên tổ chức verifier, backend gắn vào lúc tạo yêu cầu từ domain email người đăng nhập.
   org_name: string
   purpose: string
+  format?: ProofFormat
   revealed_attrs: string[]
   conditions: string[]
+  minimum_age?: number
   status: 'pending' | 'verified' | 'rejected' | 'declined' | 'expired'
   expires_at: number
   created_at: number
@@ -52,16 +52,13 @@ export interface MeResponse {
   name: string
   wallet_id: string
   has_credential: boolean
+  credential_revoked?: boolean
   identity: Record<string, string> | null
-  // Ví đã được cài cho tài khoản này chưa, và có passkey bảo vệ không. Cả hai nằm ở máy chủ nên
-  // máy nào đăng nhập cũng thấy, không phụ thuộc vào trình duyệt đang dùng.
   wallet_ready: boolean
   has_passkey: boolean
   wallet_locked: boolean
 }
 
-// Options WebAuthn do máy chủ phát: các trường nhị phân được mã hoá base64url để đi qua JSON,
-// trình duyệt cần chúng ở dạng ArrayBuffer nên walletService sẽ giải mã trước khi gọi WebAuthn.
 export interface PasskeyCreationOptions {
   rp: { id: string; name: string }
   user: { id: string; name: string; displayName: string }
@@ -80,10 +77,9 @@ export interface ConfigResponse {
   verifier_domains: string[]
 }
 
-// Khuôn mẫu đang có hiệu lực. `source` là 'chain' khi đọc được từ contract CredentialRegistry,
-// 'local' khi chain chưa cấu hình hoặc không đọc được.
 export interface ActiveSchemaResponse {
   attributes: string[]
+  conditions?: string[]
   source: 'chain' | 'local'
   name: string
   version: string
@@ -97,102 +93,63 @@ export interface RegisteredSchema {
   version: string
   attributes: string[]
   issuer: string
-  registered_at: number
+  registered_at: number | null
   fingerprint: string
   credential_definitions: Array<{
     id: string
     issuer: string
-    registered_at: number
+    registered_at: number | null
     attributes: string[]
   }>
 }
 
 export interface RegistrySchemasResponse {
   chain: string
-  chain_id: number
-  registry_address: string
+  chain_id: number | null
+  registry_address: string | null
   schemas: RegisteredSchema[]
 }
 
-// Token của phiên đang đăng nhập; mọi endpoint xác định ví theo token này chứ không theo cookie.
-let authToken: string | null = null
-let walletUnlock: string | null = null
+let authToken: string | undefined
+let walletUnlock: string | undefined
 
-export function setWalletUnlock(token: string | null) { walletUnlock = token }
+export function setWalletUnlock(token: string | null) { walletUnlock = token ?? undefined }
 
 export function setAuthToken(token: string | null) {
-  if (token !== authToken) walletUnlock = null
-  authToken = token
+  if (token !== (authToken ?? null)) walletUnlock = undefined
+  authToken = token ?? undefined
 }
 
-export function getAuthToken(): string | null {
-  return authToken
-}
-
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-      ...(walletUnlock ? { 'X-Wallet-Unlock': walletUnlock } : {}),
-      ...options?.headers,
-    },
-  })
-  if (!res.ok) {
-    const body = await res.json().catch(() => null)
-    throw new Error(typeof body?.detail === 'string' ? body.detail : `API error ${res.status}`)
-  }
-  return res.json() as Promise<T>
+function call<T>(method: string, input?: object): Promise<T> {
+  return rpcCall<T>(method, input, { token: authToken, walletUnlock })
 }
 
 export const apiClient = {
-  createRequest: (request: { name: string; purpose: string; revealed_attrs: string[]; conditions: string[] }) =>
-    apiFetch<VerificationSession>('/requests', { method: 'POST', body: JSON.stringify(request) }),
-  listRequests: () => apiFetch<VerificationSession[]>('/requests'),
-  getRequest: (id: string) => apiFetch<VerificationSession>(`/requests/${encodeURIComponent(id)}`),
+  createRequest: (request: { name: string; purpose: string; revealed_attrs: string[]; conditions: string[]; minimum_age?: number; format?: ProofFormat }) =>
+    call<VerificationSession>('presentation.create', request),
+  listRequests: () => call<VerificationSession[]>('presentation.list'),
+  getRequest: (id: string) => call<VerificationSession>('presentation.get', { id }),
   approveRequest: (id: string, attrs: string[]) =>
-    apiFetch<VerificationSession>(`/requests/${encodeURIComponent(id)}/approve`, {
-      method: 'POST', body: JSON.stringify({ revealed_attrs: attrs }),
-    }),
-  declineRequest: (id: string) =>
-    apiFetch<VerificationSession>(`/requests/${encodeURIComponent(id)}/decline`, { method: 'POST' }),
-  config: () => apiFetch<ConfigResponse>('/config'),
-  activeSchema: () => apiFetch<ActiveSchemaResponse>('/schema'),
-  registrySchemas: () => apiFetch<RegistrySchemasResponse>('/registry/schemas'),
-  // Hai trường mã QR trên thẻ không chứa, lấy từ hồ sơ issuer theo số CCCD vừa quét được.
-  ekycLookup: (cccd: string) =>
-    apiFetch<{ origin: string; expiry: string }>(`/ekyc/lookup?cccd=${encodeURIComponent(cccd)}`),
-  // Một hồ sơ căn cước mẫu chưa được cấp, dùng cho nút mô phỏng quét thẻ ở màn QR.
-  ekycDemoRecord: () => apiFetch<IdentityAttributes>('/ekyc/demo-record'),
-  submitIssuance: (identity: IdentityAttributes) =>
-    apiFetch<IssuanceRequest>('/issuance/requests', { method: 'POST', body: JSON.stringify(identity) }),
-  currentIssuance: () => apiFetch<(IssuanceRequest & { attributes: IdentityAttributes }) | null>('/issuance/current'),
-  cancelIssuance: (id: string) => apiFetch<IssuanceRequest>(`/issuance/requests/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
-  pollIssuance: (id: string) => apiFetch<IssuanceRequest>(`/issuance/requests/${encodeURIComponent(id)}`),
-  completeIssuance: (id: string) =>
-    apiFetch<IssuanceRequest>(`/issuance/requests/${encodeURIComponent(id)}/complete`, { method: 'POST' }),
-  verifyPresentation: (revealedAttrs: string[]) =>
-    apiFetch<VerifyResponse>('/verify', {
-      method: 'POST',
-      body: JSON.stringify({ revealed_attrs: revealedAttrs }),
-    }),
-  reset: () => apiFetch<{ reset: boolean }>('/reset', { method: 'POST' }),
-  verifierLogin: () => apiFetch<VerifierLoginResponse>('/verifier/login', { method: 'POST' }),
-  me: () => apiFetch<MeResponse>('/me'),
-  passkeyRegisterOptions: () =>
-    apiFetch<PasskeyCreationOptions>('/passkey/register/options', { method: 'POST' }),
-  passkeyRegisterVerify: (credential: unknown) =>
-    apiFetch<{ verified: boolean; unlock_token: string }>('/passkey/register/verify', {
-      method: 'POST',
-      body: JSON.stringify(credential),
-    }),
-  passkeyLoginOptions: () =>
-    apiFetch<PasskeyRequestOptions>('/passkey/login/options', { method: 'POST' }),
-  passkeyLoginVerify: (credential: unknown) =>
-    apiFetch<{ verified: boolean; unlock_token: string }>('/passkey/login/verify', {
-      method: 'POST',
-      body: JSON.stringify(credential),
-    }),
-  passkeySkip: () => apiFetch<{ saved: boolean }>('/passkey/skip', { method: 'POST' }),
+    call<VerificationSession>('presentation.approve', { id, revealed_attrs: attrs }),
+  declineRequest: (id: string) => call<VerificationSession>('presentation.decline', { id }),
+  config: () => call<ConfigResponse>('system.config'),
+  activeSchema: () => call<ActiveSchemaResponse>('registry.schema'),
+  registrySchemas: () => call<RegistrySchemasResponse>('registry.schemas'),
+  ekycLookup: (cccd: string) => call<{ origin: string; expiry: string }>('ekyc.lookup', { cccd }),
+  ekycDemoRecord: () => call<IdentityAttributes>('ekyc.demoRecord'),
+  submitIssuance: (identity: IdentityAttributes) => call<IssuanceRequest>('wallet.submitIssuance', identity),
+  currentIssuance: () => call<(IssuanceRequest & { attributes: IdentityAttributes }) | null>('wallet.currentIssuance'),
+  cancelIssuance: (id: string) => call<IssuanceRequest>('wallet.cancelIssuance', { id }),
+  pollIssuance: (id: string) => call<IssuanceRequest>('wallet.getIssuance', { id }),
+  completeIssuance: (id: string) => call<IssuanceRequest>('wallet.completeIssuance', { id }),
+  exportW3c: () => call<Record<string, unknown>>('wallet.exportW3c'),
+  verifierLogin: () => call<VerifierLoginResponse>('verifier.login'),
+  me: () => call<MeResponse>('wallet.me'),
+  passkeyRegisterOptions: () => call<PasskeyCreationOptions>('passkey.registerOptions'),
+  passkeyRegisterVerify: (credential: object) =>
+    call<{ verified: boolean; unlock_token: string }>('passkey.register', credential),
+  passkeyLoginOptions: () => call<PasskeyRequestOptions>('passkey.loginOptions'),
+  passkeyLoginVerify: (credential: object) =>
+    call<{ verified: boolean; unlock_token: string }>('passkey.login', credential),
+  passkeySkip: () => call<{ saved: boolean }>('passkey.skip'),
 }

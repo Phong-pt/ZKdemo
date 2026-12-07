@@ -17,8 +17,6 @@ function toBase64Url(buffer: ArrayBuffer): string {
   return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-// Cấp phát ArrayBuffer tường minh: Uint8Array.from() trả về Uint8Array<ArrayBufferLike>, mà
-// BufferSource của WebAuthn chỉ nhận ArrayBufferView<ArrayBuffer>.
 function fromBase64Url(value: string): BufferSource {
   const binary = atob(value.replace(/-/g, '+').replace(/_/g, '/'))
   const bytes = new Uint8Array(new ArrayBuffer(binary.length))
@@ -129,7 +127,6 @@ export const walletService = {
     }
   },
 
-  // Máy chủ phát challenge và tự kiểm chữ ký; trình duyệt chỉ là nơi thiết bị xác thực ký lên đó.
   async createPasskey(signal?: AbortSignal): Promise<void> {
     if (!window.PublicKeyCredential) {
       throw new Error('Trình duyệt này không hỗ trợ passkey (WebAuthn).')

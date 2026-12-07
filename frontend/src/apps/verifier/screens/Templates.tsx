@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { PageTitle } from '@/components/PortalShell'
 import { TEMPLATES, type Template } from '../types'
 
 export interface TemplatesProps {
@@ -7,41 +7,30 @@ export interface TemplatesProps {
 
 export function Templates({ onUse }: TemplatesProps) {
   return (
-    <motion.div
-      className="bg-bg-surface border border-line rounded-[24px] p-9"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: 'easeOut' }}
-    >
-      <div className="text-[26px] font-medium tracking-[-0.03em]">Request templates</div>
-      <div className="text-sm text-ink-3 mt-2.5">Pre-configured proof requests built around minimal disclosure.</div>
-      <div className="flex flex-col gap-3 mt-[26px]">
+    <div>
+      <PageTitle title="Mẫu yêu cầu" description="Chọn một mẫu để mở thẳng bước xem lại, sửa được trước khi tạo." />
+      <ul className="panel divide-y divide-line-2">
         {TEMPLATES.map((t) => (
-          <div
-            key={t.name}
-            role="button"
-            tabIndex={0}
-            onClick={() => onUse(t)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') onUse(t)
-            }}
-            className="border border-line rounded-2xl px-[22px] py-5 cursor-pointer flex gap-[18px] items-center transition-[border-color,transform] duration-150 ease-out hover:border-ink hover:-translate-y-0.5"
-          >
-            <div className="flex-1">
-              <div className="text-[15px] font-medium">{t.name}</div>
-              <div className="text-[13px] text-ink-3 mt-1">{t.desc}</div>
-            </div>
-            <div className="flex gap-2 flex-wrap justify-end">
-              <div className="font-mono text-[10px] tracking-[0.08em] px-2.5 py-1.5 rounded-full bg-blue-bg text-blue">
-                {t.proveTag}
-              </div>
-              <div className="font-mono text-[10px] tracking-[0.08em] px-2.5 py-1.5 rounded-full bg-bg-muted text-ink-3">
-                {t.revealTag}
-              </div>
-            </div>
-          </div>
+          <li key={t.name}>
+            <button
+              type="button"
+              onClick={() => onUse(t)}
+              className="w-full text-left px-6 max-sm:px-4 py-5 grid sm:grid-cols-[minmax(0,1fr)_220px] gap-x-8 gap-y-2 hover:bg-bg-sunken transition-colors"
+            >
+              <span>
+                <span className="block font-semibold">{t.name}</span>
+                <span className="block text-[14px] text-ink-3 mt-0.5">{t.desc}</span>
+              </span>
+              <span className="text-[13px] grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 content-center">
+                <span className="text-ink-3">Chứng minh</span>
+                <span className="text-blue">{t.proves}</span>
+                <span className="text-ink-3">Nhận</span>
+                <span>{t.reveals}</span>
+              </span>
+            </button>
+          </li>
         ))}
-      </div>
-    </motion.div>
+      </ul>
+    </div>
   )
 }

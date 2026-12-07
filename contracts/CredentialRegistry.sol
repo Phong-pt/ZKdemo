@@ -1,140 +1,206 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-/// @title Sổ đăng ký công khai cho issuer danh tính
-/// @notice Issuer công bố ở đây hai thứ, và chỉ hai thứ: khuôn mẫu thuộc tính của loại giấy tờ
-/// (schema) và khoá công khai dùng để ký credential theo khuôn mẫu đó (credential definition).
-/// Dữ liệu cá nhân của người dân không bao giờ được ghi lên đây. Verifier đọc từ hợp đồng này để
-/// biết mình được phép hỏi những thuộc tính nào và kiểm chứng proof bằng khoá nào.
+/// @title NX Cred AnonCreds Verifiable Data Registry
+/// @notice Lưu bốn loại object công khai của AnonCreds: Schema, Credential Definition,
+/// Revocation Registry Definition và lịch sử Revocation Status List. Không chứa dữ liệu cá nhân,
+/// credential, proof, link secret hay khóa riêng. Object đã đăng ký không bị sửa hay xóa. Status
+/// list chỉ được thêm bản mới với timestamp tăng dần để Verifier tra được trạng thái tại một thời điểm.
 contract CredentialRegistry {
     struct Schema {
-        string name;
-        string version;
-        string[] attributes;
-        address issuer;
-        uint256 registeredAt;
+        address publisher;
+        uint64 registeredAt;
+        uint64 blockNumber;
+        bytes32 documentHash;
+        string document;
     }
 
-    /// @dev Khoá công khai của chữ ký CL. Các số nguyên lớn lưu dạng chuỗi thập phân vì chúng dài
-    /// hơn nhiều so với uint256.
     struct CredentialDefinition {
-        bytes32 schemaId;
-        string modulus;
-        string s;
-        string linkSecretBase;
-        string z;
-        string[] attributeNames;
-        string[] attributeBases;
-        address issuer;
-        uint256 registeredAt;
+        address publisher;
+        uint64 registeredAt;
+        uint64 blockNumber;
+        bytes32 documentHash;
+        string schemaId;
+        string document;
     }
 
-    /// @dev Gom tham số vào một struct để tránh vượt giới hạn stack của EVM khi đăng ký.
-    struct CredentialDefinitionInput {
-        bytes32 schemaId;
-        string tag;
-        string modulus;
-        string s;
-        string linkSecretBase;
-        string z;
-        string[] attributeNames;
-        string[] attributeBases;
+    struct RevocationRegistryDefinition {
+        address publisher;
+        uint64 registeredAt;
+        uint64 blockNumber;
+        bytes32 documentHash;
+        string credDefId;
+        string document;
     }
 
-    mapping(bytes32 => Schema) private _schemas;
-    mapping(bytes32 => CredentialDefinition) private _credentialDefinitions;
+    struct StatusList {
+        address publisher;
+        uint64 timestamp;
+        uint64 registeredAt;
+        uint64 blockNumber;
+        bytes32 documentHash;
+        string document;
+    }
 
-    bytes32[] public schemaIds;
-    bytes32[] public credentialDefinitionIds;
+    address public owner;
+    mapping(address => bool) public isPublisher;
 
-    event SchemaRegistered(bytes32 indexed schemaId, address indexed issuer, string name, string version);
-    event CredentialDefinitionRegistered(
-        bytes32 indexed credentialDefinitionId, bytes32 indexed schemaId, address indexed issuer, string tag
+    mapping(bytes32 => Schema) private schemas;
+    mapping(bytes32 => CredentialDefinition) private credentialDefinitions;
+    mapping(bytes32 => RevocationRegistryDefinition) private revocationRegistryDefinitions;
+    mapping(bytes32 => StatusList[]) private statusLists;
+
+    string[] public schemaIds;
+    string[] public credentialDefinitionIds;
+    string[] public revocationRegistryDefinitionIds;
+
+    event PublisherChanged(address indexed publisher, bool allowed);
+    event SchemaRegistered(string id, address indexed publisher, bytes32 documentHash);
+    event CredentialDefinitionRegistered(string id, string schemaId, address indexed publisher, bytes32 documentHash);
+    event RevocationRegistryDefinitionRegistered(
+        string id, string credDefId, address indexed publisher, bytes32 documentHash
+    );
+    event StatusListPublished(
+        string revRegDefId, uint64 timestamp, uint256 index, address indexed publisher, bytes32 documentHash
     );
 
-    error AlreadyRegistered(bytes32 id);
-    error UnknownSchema(bytes32 schemaId);
-    error NotSchemaIssuer(address expected, address actual);
-    error AttributeCountMismatch(uint256 expected, uint256 actual);
-    error EmptyAttributes();
+    error NotOwner();
+    error NotPublisher();
+    error EmptyValue();
+    error AlreadyRegistered();
+    error UnknownParent();
+    error ParentOwnedByAnotherPublisher();
+    error StaleTimestamp();
 
-    function schemaId(address issuer, string memory name, string memory version) public pure returns (bytes32) {
-        return keccak256(abi.encode(issuer, name, version));
+    constructor() {
+        owner = msg.sender;
+        isPublisher[msg.sender] = true;
+        emit PublisherChanged(msg.sender, true);
     }
 
-    function credentialDefinitionId(address issuer, bytes32 forSchema, string memory tag)
-        public
-        pure
-        returns (bytes32)
-    {
-        return keccak256(abi.encode(issuer, forSchema, tag));
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert NotOwner();
+        _;
     }
 
-    /// @notice Đăng ký khuôn mẫu thuộc tính. Đã đăng ký thì không sửa và không xoá được — verifier
-    /// phải đọc được đúng những gì issuer đã cam kết tại thời điểm cấp credential.
-    function registerSchema(string calldata name, string calldata version, string[] calldata attributes)
-        external
-        returns (bytes32 id)
-    {
-        if (attributes.length == 0) revert EmptyAttributes();
-        id = schemaId(msg.sender, name, version);
-        if (_schemas[id].registeredAt != 0) revert AlreadyRegistered(id);
+    modifier onlyPublisher() {
+        if (!isPublisher[msg.sender]) revert NotPublisher();
+        _;
+    }
 
-        _schemas[id] = Schema({
-            name: name,
-            version: version,
-            attributes: attributes,
-            issuer: msg.sender,
-            registeredAt: block.timestamp
-        });
+    function setPublisher(address publisher, bool allowed) external onlyOwner {
+        isPublisher[publisher] = allowed;
+        emit PublisherChanged(publisher, allowed);
+    }
+
+    function registerSchema(string calldata id, string calldata document) external onlyPublisher {
+        _requireText(id);
+        _requireText(document);
+        Schema storage entry = schemas[keccak256(bytes(id))];
+        if (entry.publisher != address(0)) revert AlreadyRegistered();
+        bytes32 hash = keccak256(bytes(document));
+        schemas[keccak256(bytes(id))] = Schema(msg.sender, uint64(block.timestamp), uint64(block.number), hash, document);
         schemaIds.push(id);
-        emit SchemaRegistered(id, msg.sender, name, version);
+        emit SchemaRegistered(id, msg.sender, hash);
     }
 
-    /// @notice Công bố khoá công khai issuer dùng để ký credential theo một schema đã đăng ký.
-    /// Trong input, attributeBases là cơ số của từng thuộc tính, cùng thứ tự với attributeNames.
-    function registerCredentialDefinition(CredentialDefinitionInput calldata input)
+    function registerCredentialDefinition(string calldata id, string calldata schemaId, string calldata document)
         external
-        returns (bytes32 id)
+        onlyPublisher
     {
-        Schema storage schema = _schemas[input.schemaId];
-        if (schema.registeredAt == 0) revert UnknownSchema(input.schemaId);
-        if (schema.issuer != msg.sender) revert NotSchemaIssuer(schema.issuer, msg.sender);
-        if (input.attributeNames.length != input.attributeBases.length) {
-            revert AttributeCountMismatch(input.attributeNames.length, input.attributeBases.length);
-        }
-        if (input.attributeNames.length != schema.attributes.length) {
-            revert AttributeCountMismatch(schema.attributes.length, input.attributeNames.length);
-        }
-
-        id = credentialDefinitionId(msg.sender, input.schemaId, input.tag);
-        if (_credentialDefinitions[id].registeredAt != 0) revert AlreadyRegistered(id);
-
-        _credentialDefinitions[id] = CredentialDefinition({
-            schemaId: input.schemaId,
-            modulus: input.modulus,
-            s: input.s,
-            linkSecretBase: input.linkSecretBase,
-            z: input.z,
-            attributeNames: input.attributeNames,
-            attributeBases: input.attributeBases,
-            issuer: msg.sender,
-            registeredAt: block.timestamp
-        });
+        _requireText(id);
+        _requireText(document);
+        if (schemas[keccak256(bytes(schemaId))].publisher == address(0)) revert UnknownParent();
+        bytes32 key = keccak256(bytes(id));
+        if (credentialDefinitions[key].publisher != address(0)) revert AlreadyRegistered();
+        bytes32 hash = keccak256(bytes(document));
+        credentialDefinitions[key] =
+            CredentialDefinition(msg.sender, uint64(block.timestamp), uint64(block.number), hash, schemaId, document);
         credentialDefinitionIds.push(id);
-        emit CredentialDefinitionRegistered(id, input.schemaId, msg.sender, input.tag);
+        emit CredentialDefinitionRegistered(id, schemaId, msg.sender, hash);
     }
 
-    function getSchema(bytes32 id) external view returns (Schema memory) {
-        Schema storage schema = _schemas[id];
-        if (schema.registeredAt == 0) revert UnknownSchema(id);
-        return schema;
+    function registerRevocationRegistryDefinition(
+        string calldata id,
+        string calldata credDefId,
+        string calldata document
+    ) external onlyPublisher {
+        _requireText(id);
+        _requireText(document);
+        CredentialDefinition storage parent = credentialDefinitions[keccak256(bytes(credDefId))];
+        if (parent.publisher == address(0)) revert UnknownParent();
+        if (parent.publisher != msg.sender) revert ParentOwnedByAnotherPublisher();
+        bytes32 key = keccak256(bytes(id));
+        if (revocationRegistryDefinitions[key].publisher != address(0)) revert AlreadyRegistered();
+        bytes32 hash = keccak256(bytes(document));
+        revocationRegistryDefinitions[key] = RevocationRegistryDefinition(
+            msg.sender, uint64(block.timestamp), uint64(block.number), hash, credDefId, document
+        );
+        revocationRegistryDefinitionIds.push(id);
+        emit RevocationRegistryDefinitionRegistered(id, credDefId, msg.sender, hash);
     }
 
-    function getCredentialDefinition(bytes32 id) external view returns (CredentialDefinition memory) {
-        CredentialDefinition storage credDef = _credentialDefinitions[id];
-        if (credDef.registeredAt == 0) revert UnknownSchema(id);
-        return credDef;
+    /// @notice Thêm một Revocation Status List mới. Timestamp phải lớn hơn bản trước đó.
+    function publishStatusList(string calldata revRegDefId, uint64 timestamp, string calldata document)
+        external
+        onlyPublisher
+    {
+        _requireText(document);
+        bytes32 key = keccak256(bytes(revRegDefId));
+        RevocationRegistryDefinition storage parent = revocationRegistryDefinitions[key];
+        if (parent.publisher == address(0)) revert UnknownParent();
+        if (parent.publisher != msg.sender) revert ParentOwnedByAnotherPublisher();
+        StatusList[] storage history = statusLists[key];
+        if (history.length != 0 && history[history.length - 1].timestamp >= timestamp) revert StaleTimestamp();
+        bytes32 hash = keccak256(bytes(document));
+        history.push(StatusList(msg.sender, timestamp, uint64(block.timestamp), uint64(block.number), hash, document));
+        emit StatusListPublished(revRegDefId, timestamp, history.length - 1, msg.sender, hash);
+    }
+
+    function getSchema(string calldata id) external view returns (Schema memory) {
+        return schemas[keccak256(bytes(id))];
+    }
+
+    function getCredentialDefinition(string calldata id) external view returns (CredentialDefinition memory) {
+        return credentialDefinitions[keccak256(bytes(id))];
+    }
+
+    function getRevocationRegistryDefinition(string calldata id)
+        external
+        view
+        returns (RevocationRegistryDefinition memory)
+    {
+        return revocationRegistryDefinitions[keccak256(bytes(id))];
+    }
+
+    function statusListCount(string calldata revRegDefId) external view returns (uint256) {
+        return statusLists[keccak256(bytes(revRegDefId))].length;
+    }
+
+    function getStatusListByIndex(string calldata revRegDefId, uint256 index) external view returns (StatusList memory) {
+        return statusLists[keccak256(bytes(revRegDefId))][index];
+    }
+
+    /// @notice Bản mới nhất. Publisher bằng address(0) nghĩa là chưa có bản nào.
+    function latestStatusList(string calldata revRegDefId) external view returns (StatusList memory empty) {
+        StatusList[] storage history = statusLists[keccak256(bytes(revRegDefId))];
+        if (history.length == 0) return empty;
+        return history[history.length - 1];
+    }
+
+    /// @notice Bản có timestamp lớn nhất nhưng không vượt quá `timestamp`, đúng ngữ nghĩa
+    /// `non_revoked.to` của AnonCreds. Publisher bằng address(0) nghĩa là không có bản nào.
+    function statusListAt(string calldata revRegDefId, uint64 timestamp) external view returns (StatusList memory empty) {
+        StatusList[] storage history = statusLists[keccak256(bytes(revRegDefId))];
+        uint256 low = 0;
+        uint256 high = history.length;
+        while (low < high) {
+            uint256 mid = (low + high) / 2;
+            if (history[mid].timestamp <= timestamp) low = mid + 1;
+            else high = mid;
+        }
+        if (low == 0) return empty;
+        return history[low - 1];
     }
 
     function schemaCount() external view returns (uint256) {
@@ -143,5 +209,13 @@ contract CredentialRegistry {
 
     function credentialDefinitionCount() external view returns (uint256) {
         return credentialDefinitionIds.length;
+    }
+
+    function revocationRegistryDefinitionCount() external view returns (uint256) {
+        return revocationRegistryDefinitionIds.length;
+    }
+
+    function _requireText(string calldata value) private pure {
+        if (bytes(value).length == 0) revert EmptyValue();
     }
 }

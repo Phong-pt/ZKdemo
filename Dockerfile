@@ -1,19 +1,29 @@
-FROM python:3.12-slim
+FROM nginx:alpine AS tls
+RUN apk add --no-cache openssl \
+    && mkdir -p /etc/nginx/ssl \
+    && openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+       -keyout /etc/nginx/ssl/selfsigned.key \
+       -out /etc/nginx/ssl/selfsigned.crt \
+       -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 443
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential libgmp-dev libmpfr-dev libmpc-dev \
-    && rm -rf /var/lib/apt/lists/*
+FROM node:24-bookworm-slim AS web
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
 
+FROM node:24-bookworm-slim AS app
 WORKDIR /app
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-RUN python -c "import solcx; solcx.install_solc('0.8.24')"
-
-COPY common.py demo.py api.py auth.py chain.py issuance.py registry_publish.py passkey.py ./
-COPY contracts ./contracts
-COPY issuer ./issuer
-COPY wallet ./wallet
-COPY verifier ./verifier
-
-CMD ["python", "demo.py"]
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev && install -d -m 700 -o node -g node /app/data
+COPY backend/ ./backend/
+COPY contracts/ ./contracts/
+COPY --from=web /app/frontend/dist ./frontend/dist
+USER node
+ENV NODE_ENV=production DATA_DIR=/app/data
+EXPOSE 8000
+CMD ["node", "backend/server.js"]

@@ -7,8 +7,6 @@ export interface CameraCaptureProps {
   hint: string
   instruction: string
   onCapture: (dataUrl: string) => void
-  // Trả về true khi khung hình hiện tại đã đọc được thẻ; lúc đó component tự bấm chụp hộ người
-  // dùng, khỏi phải canh tay.
   onFrame?: (frame: ImageData) => boolean
 }
 
@@ -32,8 +30,6 @@ export function CameraCapture({
     setReady(false)
 
     navigator.mediaDevices
-      // Không đặt độ phân giải thì trình duyệt trả về mặc định ~640x480; ở cỡ đó mã QR trên thẻ
-      // chỉ còn vài chục pixel nên không giải mã nổi, mà chữ cũng nhoè tới mức OCR đọc ra rác.
       ?.getUserMedia({
         video: { facingMode, width: { ideal: 1920 }, height: { ideal: 1080 } },
       })
@@ -70,7 +66,6 @@ export function CameraCapture({
     onCapture(canvas.toDataURL('image/jpeg', 0.92))
   }
 
-  // Giữ trong ref để vòng quét bên dưới không phải phụ thuộc vào định danh của hàm.
   const captureRef = useRef(capture)
   captureRef.current = capture
   const onFrameRef = useRef(onFrame)
@@ -98,8 +93,7 @@ export function CameraCapture({
   return (
     <div>
       <div
-        className="relative mx-4 rounded-3xl overflow-hidden aspect-video"
-        style={{ background: 'linear-gradient(160deg,#1A1C20,#0A0B0D)' }}
+        className="relative rounded-[var(--radius-panel)] overflow-hidden aspect-[3/4] bg-ink"
       >
         {!error && (
           <video
@@ -127,7 +121,7 @@ export function CameraCapture({
                 borderColor: 'rgba(255,255,255,.85)',
               }}
             >
-              <div className="font-mono text-[9px] text-white/50 tracking-[0.1em] text-center px-2.5">{hint}</div>
+              <div className="text-[12px] text-white/60 text-center px-2.5">{hint}</div>
             </div>
           </div>
         )}
@@ -147,7 +141,8 @@ export function CameraCapture({
             type="button"
             onClick={capture}
             disabled={!ready}
-            className="w-[66px] h-[66px] rounded-full border-[3px] border-ink p-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            aria-label="Chụp"
+            className="w-[66px] h-[66px] rounded-full border-[3px] border-ink p-1 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <div className="w-full h-full rounded-full bg-ink" />
           </button>

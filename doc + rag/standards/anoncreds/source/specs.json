@@ -1,0 +1,42 @@
+
+{
+  "specs": [
+    {
+      "title": "AnonCreds Specification",
+      "spec_directory": "./spec",
+      "output_path": "./docs",
+      "markdown_paths": [
+        "header.md",
+        "abstract.md",
+        "status_copyright_toc.md",
+        "introduction.md",
+        "requirements_notations_conventions.md",
+        "terminology.md",
+        "data_flow_setup.md",
+        "data_flow_issuance.md",
+        "data_flow_presentation_overview.md",
+        "data_flow_presentation_create_request.md",
+        "data_flow_presentation_create_presentation.md",
+        "data_flow_presentation_verify.md",
+        "data_flow_revocation.md",
+        "anoncreds_methods.md",
+        "w3c_representation.md",
+        "anoncreds_conventions.md",
+        "iana_considerations.md",
+        "security_considerations.md",
+        "privacy_considerations.md",
+        "normative_references.md",
+        "informative_references.md",
+        "acknowledgements_authors.md"
+      ],
+      "logo": "https://raw.githubusercontent.com/anoncreds/anoncreds-spec/main/spec/images/logo/hl_anoncreds_colour.svg",
+      "logo_link": "https://github.com/anoncreds/anoncreds-spec",
+      "katex": true,
+      "source": {
+        "host": "github",
+        "account": "anoncreds",
+        "repo": "anoncreds-spec"
+      }
+    }
+  ]
+}

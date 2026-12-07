@@ -5,77 +5,46 @@ export interface KycDocPickerProps {
   onPickDocument: () => void
 }
 
+const UNSUPPORTED = ['Bằng lái xe', 'Hộ chiếu']
+
 export function KycDocPicker({ onPickDocument }: KycDocPickerProps) {
   return (
-    <Card
-      elevated
-      padding="none"
-      className="w-full max-w-[720px] overflow-hidden"
-      style={{ borderRadius: 26, boxShadow: '0 30px 60px -45px rgba(20,22,28,.3)' }}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: 'easeOut' }}
-    >
+    <Card padding="none" className="w-full max-w-[640px] mt-6 overflow-hidden">
       <KycProgressHeader step={1} total={3} />
 
-      <div className="px-8 py-10">
-        <div className="text-[26px] font-medium tracking-[-0.028em]">Verify your identity</div>
-        <div className="text-sm text-ink-3 mt-2.5">Choose a document to verify your identity.</div>
+      <div className="px-8 max-sm:px-5 py-8">
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Chọn giấy tờ</h1>
+        <p className="text-[14px] text-ink-3 mt-1.5">Issuer đối chiếu thông tin trên giấy tờ với hồ sơ gốc trước khi cấp thẻ.</p>
 
-        <div className="flex flex-col gap-3 mt-[26px]">
-          <div
-            role="button"
-            tabIndex={0}
+        <div className="flex flex-col gap-2.5 mt-6">
+          <button
+            type="button"
             onClick={onPickDocument}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') onPickDocument()
-            }}
-            className="flex items-center gap-4 p-5 border border-line rounded-2xl transition-[border-color,transform] duration-150 ease-out hover:border-ink hover:-translate-y-0.5 cursor-pointer"
+            className="flex items-center gap-4 p-4 border-2 border-ink rounded-[var(--radius-ctl)] bg-white text-left hover:bg-bg-sunken transition-colors"
           >
-            <div className="w-[46px] h-8 rounded-md bg-line-2 border border-line" />
-            <div>
-              <div className="text-[15px] font-medium">Driver's License</div>
-              <div className="text-xs text-ink-4 mt-0.5">Front and back</div>
-            </div>
-          </div>
+            <span className="w-[52px] aspect-[85.6/54] rounded-[4px] bg-ink flex-none relative overflow-hidden">
+              <span className="absolute left-[10%] top-[30%] w-[24%] h-[46%] bg-white/30 rounded-[2px]" />
+            </span>
+            <span className="flex-1">
+              <span className="block font-medium">Căn cước công dân gắn chip</span>
+              <span className="block text-[13px] text-ink-3">Quét mặt trước, mặt sau và khuôn mặt bằng điện thoại</span>
+            </span>
+            <span className="text-ink-3" aria-hidden>
+              ›
+            </span>
+          </button>
 
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={onPickDocument}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') onPickDocument()
-            }}
-            className="flex items-center gap-4 p-5 border-2 border-ink rounded-2xl bg-bg-sunken transition-transform duration-150 ease-out hover:-translate-y-0.5 cursor-pointer"
-          >
+          {UNSUPPORTED.map((label) => (
             <div
-              className="w-[46px] h-8 rounded-md"
-              style={{ background: 'linear-gradient(145deg,#2C2E36,#0F1013)' }}
-            />
-            <div className="flex-1">
-              <div className="text-[15px] font-medium">National ID / CCCD</div>
-              <div className="text-xs text-ink-4 mt-0.5">Recommended · fastest verification</div>
+              key={label}
+              className="flex items-center gap-4 p-4 border border-line-2 rounded-[var(--radius-ctl)] text-ink-4"
+              aria-disabled
+            >
+              <span className="w-[52px] aspect-[85.6/54] rounded-[4px] border border-line flex-none" />
+              <span className="flex-1">{label}</span>
+              <span className="text-[13px]">Chưa hỗ trợ</span>
             </div>
-            <div className="w-5 h-5 rounded-full bg-ink text-white text-[11px] flex items-center justify-center">
-              ✓
-            </div>
-          </div>
-
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={onPickDocument}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') onPickDocument()
-            }}
-            className="flex items-center gap-4 p-5 border border-line rounded-2xl transition-[border-color,transform] duration-150 ease-out hover:border-ink hover:-translate-y-0.5 cursor-pointer"
-          >
-            <div className="w-[34px] h-11 rounded-[5px] bg-line-2 border border-line" />
-            <div>
-              <div className="text-[15px] font-medium">Passport</div>
-              <div className="text-xs text-ink-4 mt-0.5">Photo page only</div>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
     </Card>

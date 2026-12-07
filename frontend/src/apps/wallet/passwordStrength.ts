@@ -1,5 +1,5 @@
-export const STRENGTH_COLORS = ['#EFEFEB', '#C4544A', '#C4864A', '#4A8CC4', '#17795E']
-export const STRENGTH_LABELS = ['Enter a password', 'Weak', 'Fair', 'Strong', 'Excellent']
+export const STRENGTH_COLORS = ['#dfe5df', '#b3241c', '#93580f', '#2c4f91', '#1c6b4a']
+export const STRENGTH_LABELS = ['Nhập mật khẩu', 'Yếu', 'Tạm được', 'Mạnh', 'Rất mạnh']
 
 export function computeStrength(pw: string): number {
   let s = 0

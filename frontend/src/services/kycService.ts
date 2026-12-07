@@ -5,6 +5,21 @@ export interface VerifiedIdentity {
   dob: string
   nationality: string
   document: string
+  cccd?: string
+  sex?: string
+  expiry?: string
+}
+
+export function toVerifiedIdentity(identity: Record<string, string>): VerifiedIdentity {
+  return {
+    name: identity.name,
+    dob: identity.dob,
+    nationality: identity.nationality,
+    document: 'Căn cước công dân',
+    cccd: identity.cccd,
+    sex: identity.sex,
+    expiry: identity.expiry,
+  }
 }
 
 export const kycService = {
@@ -29,7 +44,6 @@ export const kycService = {
     }
     if (!request.identity) throw new Error('Credential chưa có dữ liệu danh tính')
     onStep(5)
-    return { name: request.identity.name, dob: request.identity.dob,
-      nationality: request.identity.nationality, document: 'National ID (CCCD)' }
+    return toVerifiedIdentity(request.identity)
   },
 }

@@ -1,4 +1,4 @@
-import type { ActiveSchemaResponse, VerifyResponse } from '@/services/apiClient'
+import type { ActiveSchemaResponse, ProofFormat, VerifyResponse } from '@/services/apiClient'
 export type View = 'dashboard' | 'create' | 'templates' | 'activity' | 'settings' | 'live' | 'result'
 export type PhoneState = 'idle' | 'scan' | 'request' | 'disclosure' | 'generating' | 'sent'
 
@@ -14,37 +14,36 @@ export interface Condition {
   desc: string
 }
 
-// Nhãn và mô tả tiếng Việt cho từng thuộc tính. Đây chỉ là từ điển HIỂN THỊ — thuộc tính nào tồn
-// tại là do schema issuer đã đăng ký trên chain quyết định, không phải do danh sách này. Xem
-// claimsFor(): thuộc tính nào chain có mà đây chưa có nhãn thì vẫn hiện được.
 export const CLAIM_META: Record<string, { label: string; desc: string }> = {
-  cccd: { label: 'Số / No.', desc: 'Số căn cước 12 chữ số — trường định danh mạnh nhất trên thẻ.' },
-  name: { label: 'Họ và tên / Full name', desc: 'Tên đầy đủ in trên thẻ.' },
-  dob: { label: 'Ngày sinh / Date of birth', desc: 'Ngày tháng năm sinh chính xác.' },
-  sex: { label: 'Giới tính / Sex', desc: 'Giới tính ghi trên thẻ.' },
-  nationality: { label: 'Quốc tịch / Nationality', desc: 'Quốc tịch ghi trên thẻ.' },
-  origin: { label: 'Quê quán / Place of origin', desc: 'Quê quán ghi trên thẻ.' },
-  residence: { label: 'Nơi thường trú / Place of residence', desc: 'Địa chỉ thường trú đầy đủ.' },
-  expiry: { label: 'Có giá trị đến / Date of expiry', desc: 'Ngày hết hạn của thẻ.' },
+  cccd: { label: 'Số định danh', desc: 'Số căn cước 12 chữ số. Đủ để nhận ra một người duy nhất.' },
+  name: { label: 'Họ và tên', desc: 'Tên đầy đủ in trên thẻ.' },
+  dob: { label: 'Ngày sinh', desc: 'Ngày tháng năm sinh chính xác.' },
+  sex: { label: 'Giới tính', desc: 'Giới tính ghi trên thẻ.' },
+  nationality: { label: 'Quốc tịch', desc: 'Quốc tịch ghi trên thẻ.' },
+  origin: { label: 'Quê quán', desc: 'Quê quán ghi trên thẻ.' },
+  residence: { label: 'Nơi thường trú', desc: 'Địa chỉ thường trú đầy đủ.' },
+  expiry: { label: 'Có giá trị đến', desc: 'Ngày hết hạn của thẻ.' },
 }
 
-// Dựng danh sách claim theo đúng thứ tự thuộc tính của schema. `key` chính là tên thuộc tính mà
-// backend và contract dùng, nên không cần bảng ánh xạ nào ở giữa.
 export function claimsFor(attributes: string[]): Claim[] {
   return attributes.map((key) => {
     const meta = CLAIM_META[key]
-    return meta
-      ? { key, ...meta }
-      : { key, label: key, desc: 'Thuộc tính do issuer đăng ký trên chain; giao diện chưa có nhãn riêng.' }
+    return meta ? { key, ...meta } : { key, label: key, desc: 'Thuộc tính trong schema của Issuer.' }
   })
 }
 
 export const CONDS: Condition[] = [
-  { key: 'nationalityVN', label: 'Nationality = Vietnam', desc: 'Prove nationality matches without revealing the value.' },
-  { key: 'residencyVN', label: 'Residency = Vietnam', desc: 'Prove country of residence without revealing the address.' },
-  { key: 'credValid', label: 'Credential is valid', desc: 'Prove the credential signature and schema are valid.' },
-  { key: 'notRevoked', label: 'Credential is not revoked', desc: 'Prove non-revocation against the registry.' },
+  { key: 'nationalityVN', label: 'Quốc tịch Việt Nam', desc: 'Chứng minh quốc tịch mà không gửi giá trị.' },
+  { key: 'residencyVN', label: 'Cư trú tại Việt Nam', desc: 'Chứng minh nơi cư trú mà không gửi địa chỉ.' },
+  { key: 'credValid', label: 'Chữ ký Issuer hợp lệ', desc: 'Kiểm tra chữ ký và schema của credential.' },
+  { key: 'unexpired', label: 'Thẻ còn hạn', desc: 'Ngày hết hạn đã ký không sớm hơn hôm nay.' },
+  { key: 'notRevoked', label: 'Thẻ chưa bị thu hồi', desc: 'Đối chiếu với danh sách thu hồi của Issuer.' },
 ]
+
+export function conditionLabel(key: string, minimumAge?: number): string {
+  if (key === 'age') return `Từ ${minimumAge ?? 18} tuổi trở lên`
+  return CONDS.find((condition) => condition.key === key)?.label ?? key
+}
 
 export interface Template {
   name: string
@@ -54,74 +53,82 @@ export interface Template {
   ageOn: boolean
   age: number
   conds: Record<string, boolean>
-  proveTag: string
-  revealTag: string
+  format?: ProofFormat
+  proves: string
+  reveals: string
 }
 
 export const TEMPLATES: Template[] = [
   {
-    name: 'Age verification',
-    desc: 'Prove the user is over the threshold. Nothing revealed.',
-    purpose: 'Required to access this service.',
+    name: 'Kiểm tra đủ tuổi',
+    desc: 'Người dùng chứng minh đủ 18 tuổi. Không trường nào được gửi.',
+    purpose: 'Dịch vụ chỉ dành cho người từ 18 tuổi.',
     reveal: {},
     ageOn: true,
     age: 18,
     conds: { credValid: true },
-    proveTag: 'AGE ≥ 18',
-    revealTag: 'REVEAL: NONE',
+    proves: 'Từ 18 tuổi',
+    reveals: 'Không gửi trường nào',
   },
   {
-    name: 'Identity verification',
-    desc: 'Reveal the legal name and prove the credential is valid.',
-    purpose: 'Required to open an account.',
+    name: 'Xác minh danh tính',
+    desc: 'Nhận họ tên và kiểm tra chữ ký của Issuer.',
+    purpose: 'Cần để mở tài khoản.',
     reveal: { name: true },
     ageOn: false,
     age: 18,
     conds: { credValid: true },
-    proveTag: 'CRED VALID',
-    revealTag: 'REVEAL: NAME',
+    proves: 'Chữ ký hợp lệ',
+    reveals: 'Họ và tên',
   },
   {
-    name: 'Nationality verification',
-    desc: 'Prove nationality equals Vietnam without revealing documents.',
-    purpose: 'Required for regional eligibility.',
+    name: 'Kiểm tra hiệu lực thẻ',
+    desc: 'Thẻ còn hạn và chưa bị thu hồi, không gửi dữ liệu.',
+    purpose: 'Xác nhận thẻ còn dùng được.',
     reveal: {},
     ageOn: false,
     age: 18,
-    conds: { nationalityVN: true, credValid: true },
-    proveTag: 'NATIONALITY = VN',
-    revealTag: 'REVEAL: NONE',
+    conds: { credValid: true, unexpired: true, notRevoked: true },
+    proves: 'Còn hạn, chưa thu hồi',
+    reveals: 'Không gửi trường nào',
   },
   {
-    name: 'Employment verification',
-    desc: 'Prove an employment credential is held and valid.',
-    purpose: 'Required to confirm your employer.',
-    reveal: {},
-    ageOn: false,
-    age: 18,
-    conds: { credValid: true },
-    proveTag: 'CRED VALID',
-    revealTag: 'REVEAL: NONE',
-  },
-  {
-    name: 'Student verification',
-    desc: 'Prove student status is true without the full credential.',
-    purpose: 'Required for the student discount.',
-    reveal: {},
+    name: 'Họ tên qua W3C VC',
+    desc: 'Kiểm tra VC 2.0 có chữ ký và presentation gắn challenge của Holder.',
+    purpose: 'Xác nhận họ tên của người giữ thẻ.',
+    reveal: { name: true },
     ageOn: false,
     age: 18,
     conds: { credValid: true },
-    proveTag: 'STUDENT = TRUE',
-    revealTag: 'REVEAL: NONE',
+    format: 'w3c-vc',
+    proves: 'Data Integrity',
+    reveals: 'Họ tên, DID Holder',
   },
 ]
+
+export type LogResult = 'Verified' | 'Declined' | 'Pending' | 'Expired' | 'Rejected'
+
+export const RESULT_LABEL: Record<LogResult, string> = {
+  Verified: 'Đã xác minh',
+  Declined: 'Bị từ chối',
+  Pending: 'Đang chờ',
+  Expired: 'Hết hạn',
+  Rejected: 'Không hợp lệ',
+}
+
+export const RESULT_CLASS: Record<LogResult, string> = {
+  Verified: 'text-green',
+  Declined: 'text-amber',
+  Pending: 'text-blue',
+  Expired: 'text-ink-4',
+  Rejected: 'text-seal',
+}
 
 export interface LogEntry {
   id: string
   date: string
   purpose: string
-  result: 'Verified' | 'Declined' | 'Pending' | 'Expired' | 'Rejected'
-  color: string
+  result: LogResult
   disclosed: string
   request: string
   revealed: string
@@ -133,16 +140,14 @@ export interface VerifierState {
   authed: boolean
   orgName: string
   orgEmail: string
-  // Tên hiển thị lấy từ hồ sơ Google của người đang đăng nhập.
   orgUser: string
   loginBusy: boolean
   loginError: string | null
-  // Khuôn mẫu đang có hiệu lực, đọc từ backend (backend đọc từ contract). Mọi danh sách thuộc
-  // tính trong Portal đều suy ra từ đây.
   schema: ActiveSchemaResponse
   schemaError: string | null
   view: View
   wizard: number
+  format: ProofFormat
   name: string
   desc: string
   purpose: string
@@ -150,10 +155,6 @@ export interface VerifierState {
   ageOn: boolean
   age: number
   conds: Record<string, boolean>
-  phone: PhoneState
-  vstep: number
-  gstep: number
-  disc: Record<string, boolean>
   expiry: number
   detail: LogEntry | null
   log: LogEntry[]
@@ -162,11 +163,8 @@ export interface VerifierState {
   sessionId: string
 }
 
-export const REQUEST_ID = 'VER-8F2A-19C4'
-export const EXPIRY_START_SECONDS = 598
+export const EXPIRY_START_SECONDS = 300
 
-// Rỗng là có chủ ý: danh sách thuộc tính chỉ xuất hiện sau khi đọc được schema từ backend, để
-// không bao giờ có một bản chép tay trong frontend chạy song song với bản trên chain.
 export const EMPTY_SCHEMA: ActiveSchemaResponse = {
   attributes: [],
   source: 'local',
@@ -188,17 +186,14 @@ export function createInitialVerifierState(): VerifierState {
     schemaError: null,
     view: 'dashboard',
     wizard: 1,
-    name: 'Identity verification',
-    desc: 'Verify a signed identity credential.',
-    purpose: 'Required to access this service.',
+    format: 'anoncreds',
+    name: 'Xác minh danh tính',
+    desc: 'Kiểm tra credential căn cước có chữ ký.',
+    purpose: 'Cần để sử dụng dịch vụ.',
     reveal: { name: true },
     ageOn: false,
     age: 18,
     conds: { credValid: true },
-    phone: 'idle',
-    vstep: 0,
-    gstep: 0,
-    disc: {},
     expiry: EXPIRY_START_SECONDS,
     detail: null,
     log: [],
@@ -206,10 +201,4 @@ export function createInitialVerifierState(): VerifierState {
     result: null,
     sessionId: crypto.randomUUID(),
   }
-}
-
-export function mark(index: number, current: number): [string, string] {
-  if (current > index) return ['✓', '#17795E']
-  if (current === index) return ['●', '#16171A']
-  return ['○', '#B4B6BC']
 }

@@ -1,9 +1,6 @@
 import jsQR from 'jsqr'
 
-// Mã QR in ở mặt trước CCCD gắn chip chứa 7 trường ngăn nhau bằng dấu "|", theo đúng thứ tự:
-// số CCCD | số CMND cũ | họ tên | ngày sinh | giới tính | nơi thường trú | ngày cấp.
-// Hai trường ngày viết liền kiểu ddmmyyyy. QR không chứa quốc tịch, quê quán và ngày hết hạn —
-// ba trường đó phải lấy từ OCR hoặc người dùng tự điền ở bước xác nhận.
+// QR mặt trước CCCD: cccd|cmnd|họ tên|ngày sinh ddmmyyyy|giới tính|thường trú|ngày cấp
 export interface ScannedCccd {
   cccd: string
   name: string
@@ -41,7 +38,6 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 export const qrService = {
   decodeImageData(frame: ImageData): ScannedCccd | null {
-    // Ảnh chụp thẻ hay bị ngược sáng nên thử cả bản đảo màu.
     const found = jsQR(frame.data, frame.width, frame.height, { inversionAttempts: 'attemptBoth' })
     return found ? parseCccdQrPayload(found.data) : null
   },

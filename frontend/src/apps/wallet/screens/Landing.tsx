@@ -1,68 +1,56 @@
-import { Button, Card, MonoLabel } from '@/components/primitives'
+import { Button } from '@/components/primitives'
+import { IdCard } from '@/components/IdCard'
 
 export interface LandingProps {
   onStartGoogle: () => void
 }
 
+const SPECIMEN = {
+  name: 'Nguyễn Minh Anh',
+  cccd: '001095012345',
+  dob: '14/03/1995',
+  sex: 'Nữ',
+  nationality: 'Việt Nam',
+  expiry: '14/03/2035',
+}
+
+const FLOW = [
+  ['Issuer cấp thẻ', 'Bạn gửi thông tin trên CCCD. Issuer đối chiếu với hồ sơ gốc rồi ký credential vào ví.'],
+  ['Bạn giữ thẻ', 'Credential nằm trong ví của tài khoản bạn, được khóa bằng passkey.'],
+  ['Chia sẻ có chọn lọc', 'Khi bên xác minh hỏi, bạn thấy họ cần gì và quyết định trường nào được gửi đi.'],
+] as const
+
 export function Landing({ onStartGoogle }: LandingProps) {
   return (
-    <Card
-      elevated
-      className="w-full max-w-[1000px] flex gap-14 items-center flex-wrap"
-      style={{ borderRadius: 28, padding: '72px 56px', boxShadow: '0 30px 60px -40px rgba(20,22,28,.28)' }}
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: 'easeOut' }}
-    >
-      <div className="flex-1 basis-[340px] min-w-0">
-        <div className="inline-flex items-center gap-2 border border-line rounded-full px-3 py-1.5 text-xs text-ink-3 mb-[26px]">
-          <span className="w-1.5 h-1.5 rounded-full bg-green" />
-          Self-custodial · Verified identity
-        </div>
-        <div
-          className="text-[46px] leading-[1.05] tracking-[-0.035em] font-medium mb-[18px]"
-          style={{ textWrap: 'pretty' }}
-        >
-          One wallet for your money and your identity.
-        </div>
-        <div className="text-[17px] leading-[1.55] text-ink-3 max-w-[440px] mb-9" style={{ textWrap: 'pretty' }}>
-          Create a secure crypto wallet, verify your identity once, and carry a tamper-proof credential you
-          control.
-        </div>
-        <Button onClick={onStartGoogle}>
-          <span className="w-5 h-5 rounded-full bg-white text-ink font-semibold text-xs flex items-center justify-center">
-            G
-          </span>
-          Continue with Google
+    <main className="w-full max-w-[1120px] grid lg:grid-cols-[minmax(0,1fr)_minmax(0,500px)] gap-x-16 gap-y-12 items-center pt-10 lg:pt-20">
+      <div className="max-w-[540px]">
+        <h1 className="text-[44px] max-sm:text-[34px] leading-[1.1] tracking-[-0.025em] font-semibold">
+          Giữ căn cước trong ví, chỉ đưa ra phần người khác cần xem.
+        </h1>
+        <p className="text-[17px] text-ink-3 mt-5 leading-[1.6] max-w-[480px]">
+          Cửa hàng cần biết bạn đủ 18 tuổi thì nhận được đúng câu trả lời đó. Ngày sinh, số thẻ và địa chỉ
+          vẫn ở lại trong ví.
+        </p>
+        <Button size="lg" className="mt-8" onClick={onStartGoogle}>
+          Đăng nhập để mở ví
         </Button>
-        <div className="text-xs text-ink-5 mt-4">By continuing you agree to the Terms and Privacy Notice.</div>
       </div>
 
-      <div className="flex-none basis-[320px] flex justify-center">
-        <div
-          className="w-[300px] h-[190px] text-white flex flex-col justify-between animate-[floaty_6s_ease-in-out_infinite]"
-          style={{
-            borderRadius: 22,
-            padding: 22,
-            background: 'linear-gradient(145deg,#26282F,#0D0E11)',
-            boxShadow: '0 40px 70px -40px rgba(13,14,17,.85)',
-          }}
-        >
-          <div className="flex justify-between items-start">
-            <MonoLabel tone="white-dim" size="sm" tracking="0.18em">
-              VERIFIED IDENTITY
-            </MonoLabel>
-            <div
-              className="w-[30px] h-[22px] rounded-[5px]"
-              style={{ background: 'linear-gradient(140deg,#D9C9A0,#9C8A61)' }}
-            />
-          </div>
-          <div>
-            <div className="text-[19px] font-medium tracking-[-0.01em]">Nguyen Minh Anh</div>
-            <div className="text-xs text-white/60 mt-1">National ID · Vietnam</div>
-          </div>
-        </div>
+      <div className="w-full max-w-[500px] justify-self-center lg:justify-self-end">
+        <IdCard identity={SPECIMEN} status="specimen" stamp stampDelay={0.5} />
       </div>
-    </Card>
+
+      <ol className="lg:col-span-2 grid md:grid-cols-3 gap-8 border-t border-line pt-8 mt-4">
+        {FLOW.map(([title, body], i) => (
+          <li key={title} className="flex gap-4">
+            <span className="text-[28px] leading-none font-semibold text-seal tabular-nums">{i + 1}</span>
+            <div>
+              <div className="font-semibold">{title}</div>
+              <p className="text-[14px] text-ink-3 mt-1 leading-[1.6]">{body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </main>
   )
 }

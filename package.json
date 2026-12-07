@@ -1,0 +1,32 @@
+{
+  "name": "zkdemo",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env backend/server.js",
+    "test": "node --test",
+    "docs:search": "node scripts/search-docs.js",
+    "test:chain": "CHAIN_TEST_REQUIRED=1 node --test tests/chain.test.js",
+    "contracts:compile": "node scripts/compile-contract.js"
+  },
+  "dependencies": {
+    "@credo-ts/askar": "0.7.5",
+    "@credo-ts/core": "0.7.5",
+    "@credo-ts/node": "0.7.5",
+    "@hyperledger/anoncreds-nodejs": "0.6.0",
+    "@openwallet-foundation/askar-nodejs": "0.6.1",
+    "@simplewebauthn/server": "^13.2.2",
+    "ethers": "^6.15.0",
+    "google-auth-library": "^10.5.0",
+    "solc": "0.8.39",
+    "ws": "^8.18.3"
+  },
+  "overrides": {
+    "solc": {
+      "tmp": "0.2.7"
+    }
+  }
+}

@@ -1,39 +1,35 @@
-import { motion } from 'framer-motion'
+import { PageTitle } from '@/components/PortalShell'
+import { Card } from '@/components/primitives'
+import type { ActiveSchemaResponse } from '@/services/apiClient'
 
 export interface SettingsProps {
   orgName: string
+  orgEmail: string
+  schema: ActiveSchemaResponse
 }
 
-const ROWS: Array<[label: string, value: string, mono?: boolean, color?: string]> = [
-  ['Verifier DID', 'did:indy:vn:8FA2…19C4', true],
-  ['Data retention', 'Proof result only · 90 days'],
-  ['Raw attribute storage', 'Disabled ✓', false, '#17795E'],
-]
-
-export function Settings({ orgName }: SettingsProps) {
+export function Settings({ orgName, orgEmail, schema }: SettingsProps) {
+  const rows: Array<[string, string, boolean?]> = [
+    ['Tổ chức', orgName],
+    ['Tài khoản', orgEmail],
+    ['Schema', `${schema.name} ${schema.version}`],
+    ['Nguồn schema', schema.source === 'chain' ? 'Registry trên blockchain' : 'Registry cục bộ'],
+    ...(schema.schema_id ? [['Schema ID', schema.schema_id, true] as [string, string, boolean]] : []),
+    ...(schema.issuer ? [['Issuer', schema.issuer, true] as [string, string, boolean]] : []),
+  ]
   return (
-    <motion.div
-      className="bg-bg-surface border border-line rounded-[24px] p-9"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: 'easeOut' }}
-    >
-      <div className="text-[26px] font-medium tracking-[-0.03em]">Settings</div>
-      <div className="text-sm text-ink-3 mt-2.5">Organisation and trust configuration.</div>
-      <div className="mt-[26px] flex flex-col gap-3.5">
-        <div className="flex justify-between px-[18px] py-4 border border-line-2 rounded-2xl text-sm">
-          <span className="text-ink-3">Organisation</span>
-          <span>{orgName}</span>
-        </div>
-        {ROWS.map(([label, value, mono, color]) => (
-          <div key={label} className="flex justify-between px-[18px] py-4 border border-line-2 rounded-2xl text-sm">
-            <span className="text-ink-3">{label}</span>
-            <span className={mono ? 'font-mono text-xs' : undefined} style={color ? { color } : undefined}>
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </motion.div>
+    <div>
+      <PageTitle title="Cài đặt" description="Tổ chức đang đăng nhập và schema mà cổng này đọc từ Issuer." />
+      <Card padding="md">
+        <dl>
+          {rows.map(([label, value, mono]) => (
+            <div key={label} className="grid sm:grid-cols-[180px_minmax(0,1fr)] gap-1 py-3 border-b border-line-2 last:border-0 text-[14px]">
+              <dt className="text-ink-3">{label}</dt>
+              <dd className={mono ? 'data break-all' : undefined}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    </div>
   )
 }

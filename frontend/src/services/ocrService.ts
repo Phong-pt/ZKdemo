@@ -1,8 +1,5 @@
 import { createWorker } from 'tesseract.js'
 
-// Tám trường in ở mặt trước CCCD. Tesseract đọc tiếng Việt có dấu khá phập phù, nên đây chỉ là
-// nguồn phụ: mã QR trên thẻ mới là nguồn chính (xem qrService). OCR gánh đúng hai trường mà QR
-// không chứa — quê quán và ngày hết hạn — và làm phương án dự phòng khi không quét được QR.
 export interface ParsedCccdFields {
   cccd?: string
   name?: string
@@ -22,7 +19,6 @@ export interface OcrResult {
 function afterLabel(lines: string[], label: RegExp): string | undefined {
   const index = lines.findIndex((line) => label.test(line))
   if (index === -1) return undefined
-  // Nhãn và giá trị có khi nằm chung một dòng, có khi giá trị rơi xuống dòng kế tiếp.
   const sameLine = lines[index].replace(label, '').replace(/^[:.\s]+/, '').trim()
   if (sameLine.length > 2) return sameLine
   return lines[index + 1]?.trim()
@@ -44,12 +40,9 @@ function parseFields(text: string): ParsedCccdFields {
     /\d{2}\/\d{2}\/\d{4}/,
   )
   result.dob = labelledDob?.[0] ?? dates[0]
-  // Không nhãn thì suy theo thứ tự in trên thẻ: ngày sinh nằm trên, hạn dùng nằm dưới cùng.
   result.expiry = labelledExpiry?.[0] ?? (dates.length > 1 ? dates[dates.length - 1] : undefined)
 
   const name = afterLabel(lines, /h[ọo] v[àa] t[êe]n|full name/i)
-  // Nhãn "Họ và tên" in nhỏ nên OCR hay đọc trượt, trong khi họ tên lại là dòng chữ to nhất thẻ và
-  // in hoa toàn bộ — bắt theo đặc điểm đó chắc ăn hơn là bám vào nhãn.
   const shouted = lines.find(
     (line) =>
       line === line.toUpperCase() &&

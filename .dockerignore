@@ -1,16 +1,13 @@
-__pycache__
-*.pyc
 .git
+.agents
+.aws
+.codex
+node_modules
 frontend/node_modules
 frontend/dist
-issuer/*.json
-wallet/*.json
-wallet/wallets
+data
+doc + rag
 .env
 .env.*
 *.pem
 *.key
-contracts/deployment.json
-contracts/issuer-publication.json
-
-issuer/verification_requests.sqlite3*

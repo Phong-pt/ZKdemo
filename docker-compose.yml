@@ -1,39 +1,72 @@
 services:
-  zkp-demo:
-    build: .
-    container_name: zkp-demo
-
-  api:
-    build: .
-    container_name: zkp-api
-    command: ["python", "-m", "uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
+  # Mạng Besu QBFT riêng của NX Cred (Verifiable Data Registry). Dữ liệu và chain ID tách khỏi mọi
+  # mạng Besu khác trên máy. RPC chỉ mở cho mạng nội bộ Compose và cổng loopback của máy chủ.
+  besu:
+    image: hyperledger/besu:25.6.0
+    entrypoint: ["/bin/bash", "/entrypoint.sh"]
     environment:
+      NXCRED_CHAIN_ID: "${NXCRED_CHAIN_ID:-20260604}"
+      NXCRED_BLOCK_SECONDS: "${NXCRED_BLOCK_SECONDS:-2}"
+    ports:
+      - "127.0.0.1:${NXCRED_RPC_PORT:-8545}:8545"
+    volumes:
+      - besu-data:/var/lib/besu
+      - ./network/besu/entrypoint.sh:/entrypoint.sh:ro
+      - ./network/besu/healthcheck.sh:/healthcheck.sh:ro
+    healthcheck:
+      test: ["CMD", "/bin/bash", "/healthcheck.sh"]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 20
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+  app:
+    build:
+      context: .
+      target: app
+    depends_on:
+      besu:
+        condition: service_healthy
+    ports:
+      - "${DEMO_BIND_ADDRESS:-127.0.0.1}:${DEMO_HTTP_PORT:-8090}:8000"
+    environment:
+      PUBLIC_URL: "${PUBLIC_URL:-http://localhost:${DEMO_HTTP_PORT:-8090}}"
       GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
       VERIFIER_TRUSTED_DOMAINS_JSON: "${VERIFIER_TRUSTED_DOMAINS_JSON:-}"
-      ISSUER_PORTAL_TOKEN: "${ISSUER_PORTAL_TOKEN:-issuer-demo-local}"
+      ISSUER_PORTAL_TOKEN: "${ISSUER_PORTAL_TOKEN:-}"
       WEBAUTHN_RP_ID: "${WEBAUTHN_RP_ID:-localhost}"
-      WEBAUTHN_ORIGIN: "${WEBAUTHN_ORIGIN:-http://localhost:8080,https://localhost:8443}"
-      SEPOLIA_RPC_URL: "${SEPOLIA_RPC_URL:-}"
-      ISSUER_PRIVATE_KEY: "${ISSUER_PRIVATE_KEY:-}"
+      WEBAUTHN_ORIGIN: "${WEBAUTHN_ORIGIN:-http://localhost:${DEMO_HTTP_PORT:-8090},https://localhost:${DEMO_TLS_PORT:-8443}}"
+      ANONCREDS_ISSUER_ID: "${ANONCREDS_ISSUER_ID:-}"
+      CREDO_STORE_KEY: "${CREDO_STORE_KEY:-}"
+      CHAIN_RPC_URL: "${CHAIN_RPC_URL:-http://besu:8545}"
+      CHAIN_ID: "${CHAIN_ID:-${NXCRED_CHAIN_ID:-20260604}}"
+      CHAIN_NAME: "${CHAIN_NAME:-NX Cred Besu QBFT}"
+      CHAIN_EXPLORER_URL: "${CHAIN_EXPLORER_URL:-}"
       CREDENTIAL_REGISTRY_ADDRESS: "${CREDENTIAL_REGISTRY_ADDRESS:-}"
-      SCHEMA_ID: "${SCHEMA_ID:-}"
-      CREDENTIAL_DEFINITION_ID: "${CREDENTIAL_DEFINITION_ID:-}"
-      # Khoá CL của issuer sinh tất định từ seed này. Thiếu nó thì mỗi lần tạo lại container là
-      # một khoá mới, và khoá đã công bố trên chain không còn khớp khoá đang ký.
-      ISSUER_CL_KEY_SEED: "${ISSUER_CL_KEY_SEED:-}"
-      AUTO_PUBLISH_REGISTRY: "${AUTO_PUBLISH_REGISTRY:-true}"
+      ISSUER_PRIVATE_KEY: "${ISSUER_PRIVATE_KEY:-}"
     volumes:
-      - ./issuer:/app/issuer
-      - ./wallet:/app/wallet
-      - ./contracts:/app/contracts
-    ports:
-      - "8000:8000"
+      - state:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/readyz').then(r => { if (!r.ok) process.exitCode = 1 }).catch(() => { process.exitCode = 1 })"]
+      interval: 3s
+      timeout: 5s
+      start_period: 40s
+      retries: 30
+    restart: unless-stopped
 
-  frontend:
-    build: ./frontend
-    container_name: zkp-frontend
+  tls:
+    profiles: [tls]
+    build:
+      context: .
+      target: tls
     ports:
-      - "8080:80"
-      - "8443:443"
+      - "${DEMO_BIND_ADDRESS:-127.0.0.1}:${DEMO_TLS_PORT:-8443}:443"
     depends_on:
-      - api
+      app:
+        condition: service_healthy
+
+volumes:
+  state:
+  besu-data:

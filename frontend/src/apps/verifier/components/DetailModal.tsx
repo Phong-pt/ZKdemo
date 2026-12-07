@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
-import { MonoLabel } from '@/components/primitives'
-import type { LogEntry } from '../types'
+import { useEffect } from 'react'
+import { Button } from '@/components/primitives'
+import { RESULT_CLASS, RESULT_LABEL, type LogEntry } from '../types'
 
 export interface DetailModalProps {
   entry: LogEntry
@@ -8,56 +9,56 @@ export interface DetailModalProps {
 }
 
 export function DetailModal({ entry, onClose }: DetailModalProps) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  const rows: Array<[string, string]> = [
+    ['Yêu cầu', entry.request],
+    ['Đã nhận giá trị', entry.revealed],
+    ['Đã chứng minh', entry.proven],
+    ['Không nhận', entry.withheld],
+  ]
+
   return (
-    <motion.div
-      role="button"
-      tabIndex={0}
+    <div
+      className="fixed inset-0 z-[60] overflow-auto bg-ink/45 flex items-start sm:items-center justify-center p-6"
       onClick={onClose}
-      className="fixed inset-0 flex items-center justify-center p-6 z-[60] overflow-auto"
-      style={{ background: 'rgba(18,19,23,.55)', backdropFilter: 'blur(7px)' }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: 'easeOut' }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="detail-title"
     >
       <motion.div
         onClick={(e) => e.stopPropagation()}
-        className="w-[460px] max-w-full bg-bg-surface rounded-[24px] p-[30px]"
-        initial={{ opacity: 0, scale: 0.85 }}
-        animate={{ opacity: 1, scale: [0.85, 1.04, 1] }}
-        transition={{ duration: 0.3, ease: 'easeOut', times: [0, 0.6, 1] }}
+        className="panel w-full max-w-[480px] p-7"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
       >
-        <MonoLabel tracking="0.14em">{entry.id}</MonoLabel>
-        <div className="text-[22px] font-medium tracking-[-0.025em] mt-2.5">Verification details</div>
-        <div className="text-[13px] text-ink-3 mt-1.5">
-          {entry.purpose} · {entry.date}
+        <div className="flex justify-between items-start gap-4">
+          <div>
+            <h2 id="detail-title" className="text-[20px] font-semibold tracking-[-0.02em]">
+              {entry.purpose}
+            </h2>
+            <div className="text-[13px] text-ink-3 mt-0.5">{entry.date}</div>
+          </div>
+          <span className={`text-[14px] font-medium ${RESULT_CLASS[entry.result]}`}>{RESULT_LABEL[entry.result]}</span>
         </div>
-
-        <div className="h-px bg-line-2 my-5" />
-        <MonoLabel className="mb-2.5">Request</MonoLabel>
-        <div className="text-sm">{entry.request}</div>
-
-        <div className="h-px bg-line-2 my-[18px]" />
-        <MonoLabel className="mb-2.5">Revealed</MonoLabel>
-        <div className="text-sm">{entry.revealed}</div>
-
-        <div className="h-px bg-line-2 my-[18px]" />
-        <MonoLabel tone="blue" className="mb-2.5">
-          Proven
-        </MonoLabel>
-        <div className="text-sm">{entry.proven}</div>
-
-        <div className="h-px bg-line-2 my-[18px]" />
-        <MonoLabel className="mb-2.5">Not revealed</MonoLabel>
-        <div className="text-sm text-ink-3">{entry.withheld}</div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full mt-6 text-center border border-line py-3 rounded-xl text-sm cursor-pointer transition-colors duration-150 ease-out hover:border-ink"
-        >
-          Close
-        </button>
+        <dl className="mt-6">
+          {rows.map(([label, value]) => (
+            <div key={label} className="py-3 border-t border-line-2">
+              <dt className="text-[13px] text-ink-3">{label}</dt>
+              <dd className="text-[14px] mt-0.5">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="data text-[11px] text-ink-4 mt-3 break-all">{entry.id}</div>
+        <Button variant="secondary" onClick={onClose} className="w-full mt-5">
+          Đóng
+        </Button>
       </motion.div>
-    </motion.div>
+    </div>
   )
 }

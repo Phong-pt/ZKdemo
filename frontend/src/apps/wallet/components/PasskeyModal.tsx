@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion'
+import { Button } from '@/components/primitives'
+import { PasskeyIcon } from '../screens/PasskeySetup'
 import type { PasskeyState } from '../types'
 
 export interface PasskeyModalProps {
@@ -10,79 +12,48 @@ export interface PasskeyModalProps {
 
 const COPY = {
   create: {
-    scanning: 'Look at your device to create the passkey.',
-    doneTitle: 'Passkey created',
-    doneHint: 'Stored securely on this device.',
+    scanning: 'Xác nhận trên thiết bị để tạo passkey.',
+    doneTitle: 'Đã tạo passkey',
   },
   unlock: {
-    scanning: 'Look at your device to unlock your wallet.',
-    doneTitle: 'Wallet unlocked',
-    doneHint: 'Welcome back.',
+    scanning: 'Xác nhận trên thiết bị để mở khóa ví.',
+    doneTitle: 'Đã mở khóa ví',
   },
 }
 
 export function PasskeyModal({ passkey, onFinish, onCancel, mode = 'create' }: PasskeyModalProps) {
   const copy = COPY[mode]
   return (
-    <motion.div
-      className="fixed inset-0 flex items-center justify-center z-50"
-      style={{ background: 'rgba(18,19,23,.55)', backdropFilter: 'blur(6px)' }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.2, ease: 'easeOut' }}
-    >
+    <div className="fixed inset-0 flex items-center justify-center z-50 p-6 bg-ink/45" role="dialog" aria-modal="true">
       <motion.div
-        className="w-[340px] text-center"
-        style={{
-          background: 'rgba(255,255,255,.92)',
-          borderRadius: 24,
-          padding: 34,
-          boxShadow: '0 40px 80px -30px rgba(0,0,0,.5)',
-        }}
-        initial={{ opacity: 0, scale: 0.85 }}
-        animate={{ opacity: 1, scale: [0.85, 1.04, 1] }}
-        transition={{ duration: 0.3, ease: 'easeOut', times: [0, 0.6, 1] }}
+        className="panel w-full max-w-[360px] p-7"
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
       >
         {passkey === 'scanning' && (
-          <div>
-            <div className="relative w-[86px] h-[86px] mx-auto mb-5">
-              <span className="absolute inset-0 rounded-full border-2 border-ink opacity-20 animate-[pulseRing_1.6s_ease-out_infinite]" />
-              <span className="absolute inset-0 rounded-[26px] border-[3px] border-ink animate-[breathe_1.6s_ease-in-out_infinite]" />
+          <div className="flex flex-col items-center text-center">
+            <div className="text-ink animate-[breathe_1.6s_ease-in-out_infinite]">
+              <PasskeyIcon className="w-14 h-14" />
             </div>
-            <div className="text-[17px] font-medium">Face ID</div>
-            <div className="text-[13px] text-ink-3 mt-2">{copy.scanning}</div>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="mt-[18px] text-[13px] text-ink-3 cursor-pointer underline"
-            >
-              Cancel
-            </button>
+            <div className="font-semibold mt-4">Đang chờ passkey</div>
+            <p className="text-[14px] text-ink-3 mt-1">{copy.scanning}</p>
+            <Button variant="ghost" size="sm" onClick={onCancel} className="mt-4">
+              Hủy
+            </Button>
           </div>
         )}
 
         {passkey === 'done' && (
-          <div>
-            <motion.div
-              className="w-[66px] h-[66px] mx-auto mb-[18px] rounded-full bg-green text-white text-[28px] flex items-center justify-center"
-              initial={{ opacity: 0, scale: 0.85 }}
-              animate={{ opacity: 1, scale: [0.85, 1.04, 1] }}
-              transition={{ duration: 0.35, ease: 'easeOut', times: [0, 0.6, 1] }}
-            >
-              ✓
-            </motion.div>
-            <div className="text-[17px] font-medium">{copy.doneTitle}</div>
-            <div className="text-[13px] text-ink-3 mt-2">{copy.doneHint}</div>
-            <button
-              type="button"
-              onClick={onFinish}
-              className="mt-[22px] bg-ink text-white py-3 px-4 rounded-xl text-sm font-medium cursor-pointer w-full"
-            >
-              Continue
-            </button>
+          <div className="flex flex-col items-center text-center">
+            <div className="w-12 h-12 rounded-full bg-green text-white text-[22px] flex items-center justify-center">✓</div>
+            <div className="font-semibold mt-4">{copy.doneTitle}</div>
+            <Button onClick={onFinish} className="w-full mt-6">
+              Tiếp tục
+            </Button>
           </div>
         )}
       </motion.div>
-    </motion.div>
+    </div>
   )
 }

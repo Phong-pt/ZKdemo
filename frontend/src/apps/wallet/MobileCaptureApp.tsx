@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, MonoLabel } from '@/components/primitives'
+import { Brand } from '@/components/Brand'
+import { Button, Notice } from '@/components/primitives'
 import { connectSession, type RealtimeSession } from '@/lib/realtimeSession'
 import { ocrService, type ParsedCccdFields } from '@/services/ocrService'
 import { qrService, type ScannedCccd } from '@/services/qrService'
@@ -11,10 +12,10 @@ import type { IdentityForm } from './types'
 type Stage = 'front' | 'review' | 'back' | 'face' | 'done'
 
 const STEP_LABEL: Record<Exclude<Stage, 'done'>, string> = {
-  front: 'Step 1 of 3',
-  review: 'Step 1 of 3',
-  back: 'Step 2 of 3',
-  face: 'Step 3 of 3',
+  front: 'Bước 1 trên 3',
+  review: 'Bước 1 trên 3',
+  back: 'Bước 2 trên 3',
+  face: 'Bước 3 trên 3',
 }
 
 const FIELD_LABELS: [keyof IdentityForm, string][] = [
@@ -52,16 +53,12 @@ export function MobileCaptureApp() {
     return () => session.close()
   }, [sessionId])
 
-  // Quét liên tục trên luồng video: khi khung hình nào đọc được thẻ thì tự bấm chụp, người dùng
-  // chỉ việc giơ thẻ vào khung.
   const onFrame = useCallback((frame: ImageData) => {
     const card = qrService.decodeImageData(frame)
     if (card) detectedRef.current = card
     return card !== null
   }, [])
 
-  // Ảnh chỉ tồn tại trong biến cục bộ của hàm này rồi bị bỏ đi: không gửi qua WebSocket, không lưu
-  // xuống đâu cả. Chỉ các trường chữ đọc được mới đi về máy tính.
   const onFrontCaptured = (dataUrl: string) => {
     setReading(true)
     setStage('review')
@@ -71,8 +68,6 @@ export function MobileCaptureApp() {
       setReading(false)
       return
     }
-    // Chỉ khi không đọc được mã QR mới phải nhờ tới việc đọc chữ trên ảnh — chậm hơn nhiều lần và
-    // kém chính xác hơn hẳn, nhất là với tiếng Việt có dấu.
     Promise.all([qrService.readCccdQr(dataUrl).catch(() => null), readCard(dataUrl)])
       .then(([card, guessed]) => {
         const merged: Partial<IdentityForm> = { ...guessed, ...(card ?? {}) }
@@ -106,8 +101,8 @@ export function MobileCaptureApp() {
 
   if (!sessionId) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-8 text-center text-ink-3 text-sm">
-        Invalid link — scan the QR code from your wallet again.
+      <div className="min-h-screen flex items-center justify-center p-8">
+        <Notice>Liên kết không hợp lệ. Quét lại mã QR trên màn hình ví.</Notice>
       </div>
     )
   }
@@ -116,18 +111,12 @@ export function MobileCaptureApp() {
 
   return (
     <div className="min-h-screen bg-bg-page text-ink flex flex-col items-center px-5 py-8 gap-6">
-      <div className="flex items-center gap-2.5">
-        <div
-          className="w-[26px] h-[26px] rounded-[8px]"
-          style={{ background: 'linear-gradient(145deg,#2A2C33,#0E0F12)' }}
-        />
-        <div className="text-sm font-semibold">NX Cred</div>
-      </div>
+      <Brand role="Quét thẻ" className="self-start max-w-[420px] w-full mx-auto" />
 
       {stage !== 'done' && (
         <div className="w-full max-w-[420px]">
-          <MonoLabel>{STEP_LABEL[stage]}</MonoLabel>
-          <div className="text-xl font-medium mt-2 mb-5">
+          <div className="eyebrow">{STEP_LABEL[stage]}</div>
+          <h1 className="text-[22px] font-semibold tracking-[-0.02em] mt-1 mb-5">
             {stage === 'front'
               ? 'Quét mặt trước thẻ căn cước'
               : stage === 'review'
@@ -135,7 +124,7 @@ export function MobileCaptureApp() {
                 : stage === 'back'
                   ? 'Quét mặt sau thẻ căn cước'
                   : 'Xác thực khuôn mặt'}
-          </div>
+          </h1>
 
           {stage === 'review' ? (
             <div>
@@ -143,7 +132,7 @@ export function MobileCaptureApp() {
                 <div className="py-20 text-center text-sm text-ink-3">Đang đọc thẻ…</div>
               ) : readable ? (
                 <>
-                  <div className="border border-line rounded-2xl bg-bg-sunken p-4">
+                  <div className="panel p-4">
                     <div className="flex flex-col gap-2.5">
                       {FIELD_LABELS.filter(([key]) => fields[key]).map(([key, label]) => (
                         <div key={key} className="flex gap-3 text-[13px] leading-snug">
@@ -153,47 +142,28 @@ export function MobileCaptureApp() {
                       ))}
                     </div>
                   </div>
-                  <div className="text-[12px] text-ink-4 mt-3 leading-relaxed">
-                    Ảnh vừa chụp không được lưu lại và không rời khỏi điện thoại.
-                  </div>
                   <div className="flex gap-3 mt-5">
                     <Button variant="secondary" onClick={retake}>
                       Chụp lại
                     </Button>
-                    <button
-                      type="button"
-                      onClick={confirmScan}
-                      className="flex-1 bg-ink text-white py-3.5 rounded-[13px] text-[15px] font-medium cursor-pointer"
-                    >
-                      Tiếp tục
-                    </button>
+                    <Button onClick={confirmScan} className="flex-1">
+                      Gửi về máy tính
+                    </Button>
                   </div>
                 </>
               ) : (
                 <div className="text-center">
-                  <div className="text-[15px] leading-relaxed">Chưa đọc được thẻ</div>
+                  <div className="font-semibold">Chưa đọc được thẻ</div>
                   <div className="text-[13px] text-ink-3 mt-2 leading-relaxed">
                     Đặt trọn tấm thẻ trong khung, giữ máy chắc tay ở nơi đủ sáng và tránh bóng loá
                     trên mặt thẻ.
                   </div>
-                  <button
-                    type="button"
-                    onClick={retake}
-                    className="w-full mt-6 bg-ink text-white py-3.5 rounded-[13px] text-[15px] font-medium cursor-pointer"
-                  >
+                  <Button onClick={retake} className="w-full mt-6">
                     Chụp lại
-                  </button>
-                  <button
-                    type="button"
-                    onClick={confirmScan}
-                    className="w-full mt-3 border border-line py-3.5 rounded-[13px] text-[15px] cursor-pointer"
-                  >
-                    Nhập thẻ demo
-                  </button>
-                  <div className="text-[12px] text-ink-4 mt-3 leading-relaxed">
-                    Dành cho các thẻ trong danh sách demo: bạn nhập thông tin thẻ ở bước xác nhận
-                    trên máy tính thay vì chụp.
-                  </div>
+                  </Button>
+                  <Button variant="secondary" onClick={confirmScan} className="w-full mt-3">
+                    Bỏ qua, nhập tay trên máy tính
+                  </Button>
                 </div>
               )}
             </div>
@@ -202,7 +172,7 @@ export function MobileCaptureApp() {
               key={stage}
               facingMode={stage === 'face' ? 'user' : 'environment'}
               frameShape={stage === 'face' ? 'oval' : 'card'}
-              hint={stage === 'face' ? 'FACE' : 'CCCD'}
+              hint={stage === 'face' ? 'Khuôn mặt' : stage === 'back' ? 'Mặt sau' : 'Mặt trước'}
               instruction={
                 stage === 'face'
                   ? 'Nhìn thẳng vào camera'
@@ -217,10 +187,10 @@ export function MobileCaptureApp() {
 
       {stage === 'done' && (
         <div className="text-center mt-16">
-          <div className="w-16 h-16 rounded-full bg-green text-white text-2xl flex items-center justify-center mx-auto mb-4">
+          <div className="w-14 h-14 rounded-full bg-green text-white text-2xl flex items-center justify-center mx-auto mb-4">
             ✓
           </div>
-          <div className="text-xl font-medium">Đã hoàn tất các bước</div>
+          <h1 className="text-[22px] font-semibold">Đã quét xong</h1>
           <div className="text-sm text-ink-3 mt-2">Quay lại máy tính để tiếp tục.</div>
         </div>
       )}

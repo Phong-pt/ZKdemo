@@ -4,15 +4,10 @@ export interface GoogleAccount {
   name: string
   email: string
   avatarInitial: string
-  // ID-token do Google ký; mọi lời gọi API kèm theo nó để backend biết đây là ví của ai.
   token: string
-  // Đăng nhập bằng tài khoản Google thật thì chính Google đã xác thực người dùng, ví không bắt đặt
-  // thêm mật khẩu nữa; bước đặt mật khẩu chỉ dành cho đường đăng nhập không phải Google.
   isGoogle: boolean
 }
 
-// Chỉ dùng khi máy chủ chưa cấu hình GOOGLE_CLIENT_ID: token "demo:..." cho phép app chạy trọn
-// luồng mà không cần OAuth. Mỗi nhãn là một ví riêng, nên vẫn diễn được cảnh đổi tài khoản.
 export function demoAccount(label = 'demo'): GoogleAccount {
   return {
     name: label.split('@')[0],
@@ -23,8 +18,6 @@ export function demoAccount(label = 'demo'): GoogleAccount {
   }
 }
 
-// ID-token của Google chỉ sống một giờ. Kiểm hạn ngay trên máy để khỏi gửi một token đã
-// chết lên máy chủ rồi mới nhận lỗi. Token demo không phải JWT nên coi như luôn còn hạn.
 export function isTokenExpired(token: string): boolean {
   try {
     const payload = token.split('.')[1]
@@ -68,7 +61,10 @@ function fetchClientId(): Promise<string> {
     clientIdPromise = apiClient
       .config()
       .then((config) => config.google_client_id)
-      .catch(() => '')
+      .catch(() => {
+        clientIdPromise = null
+        return ''
+      })
   }
   return clientIdPromise
 }
