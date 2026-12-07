@@ -30,6 +30,7 @@ type Request = {
     found: boolean
     already_issued: boolean
     previously_revoked?: boolean
+    other_wallet?: boolean
     matches: boolean
     fields: { name: string; submitted: string; stored: string | null; matches: boolean }[]
   }
@@ -111,7 +112,7 @@ const FIELD_LABEL: Record<string, string> = {
 
 const CHECKS: Array<[keyof Omit<Checks, 'checked_at'>, string]> = [
   ['database', 'Khớp hồ sơ gốc'],
-  ['not_issued', 'Số định danh chưa được cấp'],
+  ['not_issued', 'Số định danh được cấp cho ví này'],
   ['nonce', 'Phiên offer và request hợp lệ'],
 ]
 
@@ -325,7 +326,11 @@ function RequestDetail({
           ) : (
             <span className="text-seal">Không có hồ sơ nào mang số định danh này.</span>
           )}
-          {item.database.already_issued && item.status === 'pending' && <span className="text-amber"> Số này đang có thẻ còn hiệu lực.</span>}
+          {item.database.already_issued && item.status === 'pending' && (
+            <span className="text-seal">
+              {item.database.other_wallet ? ' Số này đã được cấp cho một ví khác.' : ' Số này đang có thẻ còn hiệu lực.'}
+            </span>
+          )}
           {item.database.previously_revoked && item.status === 'pending' && (
             <span className="text-blue"> Cấp lại: thẻ trước của số này đã bị thu hồi.</span>
           )}

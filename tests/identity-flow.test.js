@@ -62,6 +62,10 @@ test('Issuer, Holder and Verifier exchange real proof over the app RPC', { timeo
   const nonRevoked = await rpc('presentation.create', { name: 'Status', conditions: ['notRevoked'] }, verifier)
   await assert.rejects(rpc('presentation.approve', { id: nonRevoked.id, revealed_attrs: [] }, holder), { status: 422 })
 
+  const stranger = fixtures.find((person) => person.cccd !== identity.cccd)
+  await assert.rejects(rpc('wallet.submitIssuance', stranger, holder), { status: 409 })
+  assert.equal((await rpc('ekyc.demoRecord', {}, holder)).cccd, identity.cccd)
+
   const reissue = await rpc('wallet.submitIssuance', identity, holder)
   assert.notEqual(reissue.id, issue.id)
   assert.equal(reissue.status, 'pending')
@@ -78,8 +82,7 @@ test('Issuer, Holder and Verifier exchange real proof over the app RPC', { timeo
   assert.notEqual(renewedVc.id, vc.id)
 
   const other = { token: 'demo:other@holder.test' }
-  const duplicate = await rpc('wallet.submitIssuance', identity, other)
-  const duplicateView = (await rpc('issuer.list', {}, issuer)).find((item) => item.id === duplicate.id)
-  assert.equal(duplicateView.database.already_issued, true)
-  await assert.rejects(rpc('issuer.approve', { id: duplicate.id }, issuer), { status: 409 })
+  await assert.rejects(rpc('wallet.submitIssuance', identity, other), { status: 409 })
+  await rpc('issuer.revoke', { id: reissue.id }, issuer)
+  await assert.rejects(rpc('wallet.submitIssuance', identity, other), { status: 409 })
 })

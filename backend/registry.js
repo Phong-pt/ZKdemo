@@ -506,6 +506,39 @@ function decode(fragment, args) {
   return Object.fromEntries(fragment.inputs.map((input, index) => [input.name, plain(args[index])]))
 }
 
+const LOG_RANGE = 1000
+
+/** Khối đầu tiên cần quét: lúc contract được triển khai, hoặc lúc schema của issuer được ghi. */
+async function firstBlock(contract, address) {
+  const { publication, issuer } = store.data
+  const deployed = publication.address === address
+    ? publication.log?.find((entry) => entry.kind === 'deploy' && entry.state === 'confirmed')?.block
+    : undefined
+  if (Number.isInteger(deployed)) return deployed
+  const registered = Number((await contract.getSchema(issuer.schemaId)).blockNumber)
+  return registered || Math.max(0, (await provider.getBlockNumber()) - LOG_RANGE * 10)
+}
+
+/** Lấy log mới nhất theo từng đoạn khối, vì RPC giới hạn độ dài khoảng eth_getLogs. */
+async function recentLogs(contract, address, count) {
+  const floor = await firstBlock(contract, address)
+  let to = await provider.getBlockNumber()
+  let range = LOG_RANGE
+  const logs = []
+  while (to >= floor && logs.length < count) {
+    const from = Math.max(floor, to - range + 1)
+    try {
+      logs.unshift(...await contract.queryFilter('*', from, to))
+    } catch (error) {
+      if (range <= 10) throw error
+      range = Math.floor(range / 2)
+      continue
+    }
+    to = from - 1
+  }
+  return logs.slice(-count).reverse()
+}
+
 export async function registryEvents({ limit } = {}) {
   if (chainConfig.mode === 'local') throw new RequestError(409, 'Chế độ cục bộ không có giao dịch blockchain')
   const count = Number.isInteger(limit) && limit > 0 && limit <= 100 ? limit : 50
@@ -514,7 +547,7 @@ export async function registryEvents({ limit } = {}) {
     const address = registryAddress()
     if (!address) throw unavailable(`Registry chưa được triển khai trên ${networkLabel()}`)
     const contract = await contractAt(address)
-    const logs = (await contract.queryFilter('*', 0, 'latest')).slice(-count).reverse()
+    const logs = await recentLogs(contract, address, count)
     return await Promise.all(logs.map(async (log) => ({
       event: log.fragment.name, block: log.blockNumber, tx: log.transactionHash, at: await blockTime(log.blockNumber),
       data: decode(log.fragment, log.args),
