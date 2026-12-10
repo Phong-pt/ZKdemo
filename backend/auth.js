@@ -17,7 +17,7 @@ export class RequestError extends Error {
 const googleClientId = process.env.GOOGLE_CLIENT_ID || ''
 const google = new OAuth2Client(googleClientId)
 const domains = {
-  'ntq-solution.com.vn': 'NTQ Solution',
+  'sis.hust.edu.vn': 'hust corp',
   ...JSON.parse(process.env.VERIFIER_TRUSTED_DOMAINS_JSON || '{}'),
 }
 const rpId = process.env.WEBAUTHN_RP_ID || 'localhost'
@@ -27,7 +27,7 @@ const defaultOrigins = rpId === 'localhost'
 const origins = (process.env.WEBAUTHN_ORIGIN || defaultOrigins).split(',').map((value) => value.trim()).filter(Boolean)
 // Không có mã mặc định công khai: thiếu ISSUER_PORTAL_TOKEN thì sinh mã ngẫu nhiên lưu 0600 trong DATA_DIR.
 const operatorToken = process.env.ISSUER_PORTAL_TOKEN || persistedSecret('operator.token', () => randomBytes(24).toString('base64url'))
-if (!process.env.ISSUER_PORTAL_TOKEN) console.log(`Mã Issuer Portal được lưu tại ${secretPath('operator.token')}`)
+if (!process.env.ISSUER_PORTAL_TOKEN) console.log(`Mã Hust Portal được lưu tại ${secretPath('operator.token')}`)
 const challenges = new Map()
 const unlocks = new Map()
 
@@ -68,7 +68,7 @@ export function requireOperator(token) {
   const actual = Buffer.from(typeof token === 'string' ? token : '')
   const expected = Buffer.from(operatorToken)
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-    throw new RequestError(401, 'Mã truy cập issuer không đúng')
+    throw new RequestError(401, 'Mã truy cập Hust không đúng')
   }
 }
 
@@ -101,7 +101,7 @@ function grant(id) {
 export async function registrationOptions(account) {
   if (store.data.wallets[account.id]?.passkey) throw new RequestError(409, 'Ví đã có passkey')
   const options = await generateRegistrationOptions({
-    rpID: rpId, rpName: 'NX Cred', userID: new TextEncoder().encode(account.id),
+    rpID: rpId, rpName: 'Hust Identify', userID: new TextEncoder().encode(account.id),
     userName: account.email, userDisplayName: account.name,
     authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
     timeout: 60_000,

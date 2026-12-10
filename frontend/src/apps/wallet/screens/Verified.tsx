@@ -13,7 +13,7 @@ export function Verified({ identity, onOpenWallet }: VerifiedProps) {
       {identity && <IdCard identity={identity} stamp stampDelay={0.25} />}
       <h1 className="text-[28px] font-semibold tracking-[-0.02em] mt-9">Thẻ đã vào ví</h1>
       <p className="text-[15px] text-ink-3 mt-2 max-w-[400px]">
-        Issuer đã ký credential căn cước cho tài khoản này. Bạn có thể dùng thẻ để trả lời yêu cầu xác minh.
+        Hust đã ký credential căn cước cho tài khoản này. Bạn có thể dùng thẻ để trả lời yêu cầu xác minh.
       </p>
       <Button onClick={onOpenWallet} className="mt-7 min-w-[200px]">
         Mở ví

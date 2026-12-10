@@ -18,7 +18,7 @@ export const chainConfig = {
   mode: rpcUrl ? 'chain' : 'local',
   rpcUrl,
   chainId,
-  name: process.env.CHAIN_NAME || (legacy ? 'Ethereum Sepolia' : 'NX Cred Besu QBFT'),
+  name: process.env.CHAIN_NAME || (legacy ? 'Ethereum Sepolia' : 'Hust Identify Besu QBFT'),
   explorerUrl: (process.env.CHAIN_EXPLORER_URL || (legacy ? 'https://sepolia.etherscan.io' : '')).replace(/\/$/, ''),
   registryAddress: process.env.CREDENTIAL_REGISTRY_ADDRESS || '',
 }

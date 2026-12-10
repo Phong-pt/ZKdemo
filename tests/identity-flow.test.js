@@ -18,7 +18,7 @@ test('Issuer, Holder and Verifier exchange real proof over the app RPC', { timeo
   const rpc = await connect(t, base)
 
   const holder = { token: 'demo:holder@holder.test' }
-  const verifier = { token: 'demo:verifier' }
+  const verifier = { token: 'demo:hust@sis.hust.edu.vn' }
   const issuer = { issuerToken: 'test-issuer' }
   const today = todayNumber()
   const identity = fixtures.find(({ dob, expiry }) =>

@@ -49,7 +49,7 @@ export function Step4Issuers() {
 
   return (
     <div>
-      <h2 className="text-[22px] font-semibold tracking-[-0.02em]">Issuer được tin cậy</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.02em]">Hust được tin cậy</h2>
       <p className="text-[14px] text-ink-3 mt-1.5">
         Cổng chỉ chấp nhận credential ký bằng khóa đã công bố trong registry dưới đây.
       </p>
@@ -67,7 +67,7 @@ export function Step4Issuers() {
                 </a>
               </>
             ) : (
-              'Registry cục bộ của NX Cred, chưa công bố lên blockchain.'
+              'Registry cục bộ của Hust Identify, chưa công bố lên blockchain.'
             )}
           </p>
           {registry.schemas.length === 0 && <p className="mt-4 text-[14px] text-ink-3">Registry chưa có schema nào.</p>}
@@ -81,7 +81,7 @@ export function Step4Issuers() {
                       {schema.name} <span className="text-ink-3 font-normal">phiên bản {schema.version}</span>
                     </h3>
                     <span className={`text-[13px] font-medium ${hasKey ? 'text-green' : 'text-amber'}`}>
-                      {hasKey ? 'Đã có schema và khóa Issuer' : 'Có schema, thiếu khóa Issuer'}
+                      {hasKey ? 'Đã có schema và khóa Hust' : 'Có schema, thiếu khóa Hust'}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 mt-3 mb-3">
@@ -92,7 +92,7 @@ export function Step4Issuers() {
                     ))}
                   </div>
                   <dl>
-                    <Row label="Issuer">{onChain(schema.issuer, addressUrl(schema.issuer))}</Row>
+                    <Row label="Hust">{onChain(schema.issuer, addressUrl(schema.issuer))}</Row>
                     <Row label="Schema ID">{contract ? onChain(schema.id, readContractUrl(contract)) : schema.id}</Row>
                     <Row label="Fingerprint">{schema.fingerprint}</Row>
                     {schema.credential_definitions.map((credDef) => (

@@ -28,7 +28,7 @@ import {
   type VerifierState,
 } from './types'
 
-const AUTH_STORAGE_KEY = 'verifier-auth'
+const AUTH_STORAGE_KEY = 'hust-corp-auth'
 
 export function VerifierApp() {
   const [state, setState] = useState<VerifierState>(createInitialVerifierState)
@@ -121,7 +121,7 @@ export function VerifierApp() {
           setState((s) => ({
             ...s,
             loginBusy: false,
-            loginError: `${result.email} không thuộc tổ chức verifier nào đã đăng ký với issuer.`,
+            loginError: `${result.email} không thuộc hust corp đã đăng ký với Hust.`,
           }))
           return
         }
@@ -362,7 +362,7 @@ export function VerifierApp() {
   return (
     <>
       <PortalShell
-        role="Verifier"
+        role="hust corp"
         subtitle={state.orgName}
         nav={navItems}
         footer={

@@ -108,7 +108,7 @@ export function presentationRequest(credDefId, nonce, selected, predicates = {},
   const names = selected.length || Object.keys(predicates).length ? selected : ['cccd']
   return {
     nonce,
-    name: 'NX Cred',
+    name: 'Hust Identify',
     version: '1.0',
     ver: '2.0',
     requested_attributes: Object.fromEntries(names.map((name) => [

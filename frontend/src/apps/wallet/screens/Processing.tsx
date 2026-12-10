@@ -9,7 +9,7 @@ export interface ProcessingProps {
 
 const STEPS = [
   'Gửi yêu cầu cấp kèm cam kết link secret',
-  'Issuer đối chiếu hồ sơ và ký',
+  'Hust đối chiếu hồ sơ và ký',
   'Nhận chữ ký và kiểm tra credential',
   'Lưu credential vào ví',
 ]
@@ -19,7 +19,7 @@ export function Processing({ proc, error, onRetry, onEdit }: ProcessingProps) {
   return (
     <Card className="w-full max-w-[520px] mt-10">
       <h1 className="text-[24px] font-semibold tracking-[-0.02em]">
-        {error ? 'Chưa cấp được thẻ' : waiting ? 'Đang chờ Issuer duyệt' : 'Đang cấp thẻ'}
+        {error ? 'Chưa cấp được thẻ' : waiting ? 'Đang chờ Hust duyệt' : 'Đang cấp thẻ'}
       </h1>
       {error ? (
         <Notice className="mt-4">{error}</Notice>
@@ -27,9 +27,9 @@ export function Processing({ proc, error, onRetry, onEdit }: ProcessingProps) {
         <p className="text-[14px] text-ink-3 mt-1.5">
           {waiting ? (
             <>
-              Hồ sơ đang nằm trong hàng chờ của Issuer.{' '}
+              Hồ sơ đang nằm trong hàng chờ của Hust.{' '}
               <a className="link" href="/issuer" target="_blank" rel="noreferrer">
-                Mở cổng Issuer
+                Mở cổng Hust
               </a>{' '}
               để duyệt.
             </>

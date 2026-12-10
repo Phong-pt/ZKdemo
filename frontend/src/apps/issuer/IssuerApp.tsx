@@ -89,14 +89,14 @@ const STATUS: Record<string, [string, string]> = {
 }
 
 const EVENT_LABEL: Record<string, string> = {
-  offer: 'Issuer gửi credential offer',
+  offer: 'Hust gửi credential offer',
   request: 'Ví gửi credential request',
-  inspected: 'Issuer kiểm tra hồ sơ',
-  signed: 'Issuer ký credential',
+  inspected: 'Hust kiểm tra hồ sơ',
+  signed: 'Hust ký credential',
   credential_stored: 'Ví lưu credential',
-  rejected: 'Issuer từ chối',
+  rejected: 'Hust từ chối',
   cancelled: 'Ví hủy yêu cầu',
-  revoked: 'Issuer thu hồi',
+  revoked: 'Hust thu hồi',
 }
 
 const FIELD_LABEL: Record<string, string> = {
@@ -163,7 +163,7 @@ function RegistryView({ registry, publish, busy }: { registry: Registry | null; 
             <p className="text-[14px] text-ink-3 mt-0.5">
               {registry.mode === 'chain' && registry.network
                 ? `${registry.network.name}, chain ID ${registry.network.chain_id}${registry.network.block_number ? `, block ${registry.network.block_number}` : ''}`
-                : 'Lưu trong NX Cred, chưa nối blockchain.'}
+                : 'Lưu trong Hust Identify, chưa nối blockchain.'}
             </p>
           </div>
           <Status status={registry.state} />
@@ -176,7 +176,7 @@ function RegistryView({ registry, publish, busy }: { registry: Registry | null; 
           ))}
         </div>
         <dl className="mt-5">
-          <Row label="Issuer ID">
+          <Row label="Hust ID">
             <Hex value={registry.issuer_id} />
           </Row>
           <Row label="Schema ID">
@@ -216,7 +216,7 @@ function RegistryView({ registry, publish, busy }: { registry: Registry | null; 
         <Card>
           <h2 className="text-[18px] font-semibold">Bản đọc lại từ registry</h2>
           <p className="text-[14px] text-ink-3 mt-0.5">
-            Holder và Verifier dùng đúng các giá trị này.
+            Holder và hust corp dùng đúng các giá trị này.
             {evidence.read_at_block ? ` Đọc tại block ${evidence.read_at_block}.` : ''}
           </p>
           <dl className="mt-4">
@@ -258,7 +258,7 @@ function RegistryView({ registry, publish, busy }: { registry: Registry | null; 
             {evidence.status_list && (
               <Row label="Đồng bộ thu hồi">
                 {evidence.status_list.sync === 'in-sync' ? (
-                  <span className="text-green">Khớp với Issuer</span>
+                  <span className="text-green">Khớp với Hust</span>
                 ) : (
                   <span className="text-amber">{evidence.status_list.sync}</span>
                 )}
@@ -396,7 +396,7 @@ function RequestDetail({
               className="mt-6 pt-5 border-t border-line-2 grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"
               onSubmit={(e) => {
                 e.preventDefault()
-                void act('issuer.reject', { id: item.id, reason: reason || 'Issuer từ chối hồ sơ' })
+                void act('issuer.reject', { id: item.id, reason: reason || 'Hust từ chối hồ sơ' })
               }}
             >
               <Field label="Lý do từ chối" hint="(không bắt buộc)">
@@ -458,10 +458,10 @@ function IssuerLogin({ onToken }: { onToken: (token: string) => void }) {
   return (
     <div className="min-h-screen bg-bg-page text-ink flex flex-col items-center px-6 pt-6 pb-16">
       <div className="w-full max-w-[1120px]">
-        <Brand role="Issuer" />
+        <Brand role="Hust" />
       </div>
       <Card className="w-full max-w-[420px] mt-16">
-        <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Đăng nhập cổng Issuer</h1>
+        <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Đăng nhập cổng Hust</h1>
         <p className="text-[14px] text-ink-3 mt-1.5">Xét hồ sơ, ký và thu hồi thẻ căn cước số.</p>
         <form
           className="mt-6"
@@ -492,7 +492,7 @@ function IssuerLogin({ onToken }: { onToken: (token: string) => void }) {
           </Field>
           {error && <Notice className="mt-4">{error}</Notice>}
           <Button type="submit" disabled={busy} className="w-full mt-5">
-            {busy ? 'Đang kiểm tra…' : 'Vào cổng Issuer'}
+            {busy ? 'Đang kiểm tra…' : 'Vào cổng Hust'}
           </Button>
         </form>
       </Card>
@@ -556,7 +556,7 @@ export function IssuerApp() {
 
   return (
     <PortalShell
-      role="Issuer"
+      role="Hust"
       nav={[
         { key: 'requests', label: 'Hồ sơ cấp thẻ', active: tab === 'requests', count: pending, onClick: () => setTab('requests') },
         { key: 'registry', label: 'Registry', active: tab === 'registry', onClick: () => setTab('registry') },
@@ -567,7 +567,7 @@ export function IssuerApp() {
             Mở ví
           </a>
           <a href="/verifier" target="_blank" rel="noreferrer" className="text-ink-3 hover:text-ink">
-            Mở cổng Verifier
+            Mở cổng hust corp
           </a>
           <button
             type="button"
@@ -592,7 +592,7 @@ export function IssuerApp() {
 
       {tab === 'registry' ? (
         <>
-          <PageTitle title="Registry" description="Schema và khóa công khai mà Holder và Verifier đọc để kiểm tra thẻ." />
+          <PageTitle title="Registry" description="Schema và khóa công khai mà Holder và hust corp đọc để kiểm tra thẻ." />
           <RegistryView registry={registry} busy={busy} publish={() => void act('issuer.publish')} />
         </>
       ) : (

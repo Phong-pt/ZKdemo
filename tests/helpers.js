@@ -35,7 +35,7 @@ export async function startServer(t, { env = {}, dir } = {}) {
   })
   let base
   for await (const line of createInterface({ input: child.stdout })) {
-    const port = /^NX Cred listening on port (\d+)$/.exec(line)?.[1]
+    const port = /^Hust Identify listening on port (\d+)$/.exec(line)?.[1]
     if (port) {
       base = `http://127.0.0.1:${port}`
       break

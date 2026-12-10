@@ -22,7 +22,7 @@ try {
 if (!reachable && required) throw new Error(`Không kết nối được Besu tại ${rpcUrl} với chain ID ${chainId}`)
 const chainTest = (name, options, fn) => test(name, { skip: reachable ? false : `Không có Besu tại ${rpcUrl}`, ...options }, fn)
 
-const chainEnv = { CHAIN_RPC_URL: rpcUrl, CHAIN_ID: String(chainId), CHAIN_NAME: 'NX Cred Besu QBFT', PUBLIC_URL: 'http://localhost:8000' }
+const chainEnv = { CHAIN_RPC_URL: rpcUrl, CHAIN_ID: String(chainId), CHAIN_NAME: 'Hust Identify Besu QBFT', PUBLIC_URL: 'http://localhost:8000' }
 const holder = { token: 'demo:holder@holder.test' }
 const verifier = { token: 'demo:verifier' }
 const operator = { issuerToken: 'test-issuer' }
@@ -177,7 +177,7 @@ chainTest('a registry without this issuer’s objects is rejected', { timeout: 2
   assert.equal(await (await fetch(`${base}/healthz`)).text(), 'ok')
 })
 
-chainTest('an address that is not the NX Cred registry is rejected', { timeout: 120_000 }, async (t) => {
+chainTest('an address that is not the Hust Identify registry is rejected', { timeout: 120_000 }, async (t) => {
   const { base } = await startServer(t, { env: { ...chainEnv, CREDENTIAL_REGISTRY_ADDRESS: Wallet.createRandom().address } })
   const rpc = await connect(t, base)
   await waitFor(async () => (await fetch(`${base}/readyz`)).status === 503)

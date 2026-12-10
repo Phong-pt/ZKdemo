@@ -14,7 +14,7 @@ export function InstallExtension({ install, installPct, onInstall }: InstallExte
     <Card className="w-full max-w-[480px] mt-10">
       <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Tạo ví cho tài khoản này</h1>
       <p className="text-[15px] text-ink-3 mt-2 leading-[1.6]">
-        Ví giữ credential, link secret và khóa Holder của bạn. Trong bản demo, ví nằm trên máy chủ NX Cred
+        Ví giữ credential, link secret và khóa Holder của bạn. Trong bản demo, ví nằm trên máy chủ Hust Identify
         và gắn với tài khoản đăng nhập.
       </p>
 

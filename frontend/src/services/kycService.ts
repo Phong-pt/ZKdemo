@@ -30,7 +30,7 @@ export const kycService = {
     const deadline = Date.now() + 16 * 60 * 1000
     while (request.status !== 'issued') {
       signal?.throwIfAborted()
-      if (request.status === 'rejected') throw new Error(request.reason || 'Issuer từ chối hồ sơ')
+      if (request.status === 'rejected') throw new Error(request.reason || 'Hust từ chối hồ sơ')
       if (request.status === 'expired' || Date.now() > deadline) throw new Error('Yêu cầu đã hết hạn. Hãy gửi lại hồ sơ.')
       if (request.status === 'signed') {
         onStep(3)

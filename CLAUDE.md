@@ -1,10 +1,10 @@
-# NX Cred · ZKdemo
+# Hust Identify
 
 Tài liệu bàn giao cho người phát triển và coding agent. Mốc kiểm tra trên nhánh `fifth` có commit nền `bd06e08`. Bản Node.js, các corpus và các thay đổi giao diện hiện nằm trong working tree. Đọc [README](README.md) nếu chỉ cần khởi động và thử luồng chính. [Báo cáo dự án trước đó](doc%20%2B%20rag/Bao_cao_du_an_ZKdemo.docx)
 
 ## Tóm tắt dự án
 
-NX Cred phát triển từ bản Python mô phỏng định danh điện tử. Bài toán là cấp credential từ một hồ sơ căn cước, để người giữ thẻ chọn thông tin chia sẻ, và để bên xác minh kiểm tra chữ ký, điều kiện tuổi, hạn và trạng thái thu hồi. Dữ liệu eKYC hiện đến từ hồ sơ mẫu trong repo. Giao diện tiếp tục dùng ba cổng Wallet, Issuer và Verifier của bản cũ.
+Hust Identify phát triển từ bản Python mô phỏng định danh điện tử. Bài toán là cấp credential từ một hồ sơ căn cước, để người giữ thẻ chọn thông tin chia sẻ, và để bên xác minh kiểm tra chữ ký, điều kiện tuổi, hạn và trạng thái thu hồi. Dữ liệu eKYC hiện đến từ hồ sơ mẫu trong repo. Giao diện tiếp tục dùng ba cổng Wallet, Issuer và Verifier của bản cũ.
 
 | Hạng mục | Trạng thái hiện hành |
 | --- | --- |
@@ -14,7 +14,7 @@ NX Cred phát triển từ bản Python mô phỏng định danh điện tử. B
 | Blockchain | Registry mặc định local. Hợp đồng cùng adapter Sepolia đã có trong mã. Bản xem thử hiện tại dùng local |
 | Kiến trúc dịch vụ | Ba vai trò logic nằm chung một tiến trình Node.js. Ví giữ credential, link secret và khóa Holder ở backend |
 | Bhutan NDI và Aries | Có bộ tham chiếu kỹ thuật và corpus. QR, deep link và vòng đời xử lý bất đồng bộ là các điểm tham chiếu đang áp dụng |
-| Besu và thiết kế mới | Đã khảo sát repo Besu lân cận và tài liệu QBFT. Chưa nối Besu vào NX Cred, chưa công bố giao dịch NX Cred lên Besu và chưa thay giao diện theo kiến trúc đích |
+| Besu và thiết kế mới | Đã khảo sát repo Besu lân cận và tài liệu QBFT. Chưa nối Besu vào Hust Identify, chưa công bố giao dịch Hust Identify lên Besu và chưa thay giao diện theo kiến trúc đích |
 | RAG | Bốn corpus, tổng 3.244 bản ghi. Có CLI tra cứu theo từ khóa và trả liên kết nguồn |
 
 **Phản hồi hiện tại của chủ dự án.** Bản localhost nhìn giống phiên bản cũ. Một lần nâng cấp tiếp theo cần làm rõ quy trình và bằng chứng vận hành trên giao diện, gồm cách Issuer đăng ký schema, cách Holder nhận và trình credential, và cách Verifier chứng minh đã đọc đúng registry. Mục quan trọng nhất chưa hoàn tất là kết nối blockchain thực trong bản xem thử.
@@ -23,7 +23,7 @@ NX Cred phát triển từ bản Python mô phỏng định danh điện tử. B
 
 ```mermaid
 flowchart LR
-    Wallet["Holder · Wallet"] -->|"/rpc"| Node["Node.js · NX Cred"]
+    Wallet["Holder · Wallet"] -->|"/rpc"| Node["Node.js · Hust Identify"]
     Issuer["Issuer Portal"] -->|"/rpc"| Node
     Verifier["Verifier Portal"] -->|"/rpc"| Node
     Mobile["Điện thoại · QR/OCR"] -->|"/handoff/uuid"| Node
@@ -120,14 +120,14 @@ Một bộ `issuer` đã lưu giữ nguyên schema và khóa qua restart. Nếu 
 | `age` | Chứng minh ngày sinh số ở trước hoặc bằng ngưỡng. `minimum_age` nhận số nguyên từ 13 đến 99. Yêu cầu tuổi loại ngày sinh gốc khỏi các trường tiết lộ |
 | `unexpired` | Chứng minh ngày hết hạn đã ký ở sau hoặc bằng ngày tại thời điểm tạo yêu cầu |
 | `notRevoked` | Xác minh non-revocation proof với accumulator và status list |
-| Thu hồi | Issuer thao tác sau khi ví nhận credential. SDK cập nhật accumulator. Backend ngăn credential bị thu hồi tạo lượt trình hoặc xuất VC mới trong NX Cred |
+| Thu hồi | Issuer thao tác sau khi ví nhận credential. SDK cập nhật accumulator. Backend ngăn credential bị thu hồi tạo lượt trình hoặc xuất VC mới trong Hust Identify |
 
 ### W3C Verifiable Credential và Presentation 2.0
 
 - `wallet.exportW3c` hoặc lượt trình đầu tạo credential họ tên theo dữ liệu đã được Issuer duyệt. Credo TS tạo DID key riêng cho issuer và Holder. Askar giữ khóa Ed25519. Credential dùng context `https://www.w3.org/ns/credentials/v2` và chữ ký Data Integrity `eddsa-jcs-2022`.
 - VC mang họ tên, DID của Holder, issuer, giai đoạn hiệu lực và proof. Định dạng W3C hiện yêu cầu Holder đồng ý gửi toàn bộ credential họ tên đã ký. Dùng luồng AnonCreds khi cần predicate tuổi hoặc ẩn giá trị thuộc tính.
 - Khi Holder duyệt, Credo ký VP bằng khóa Holder với challenge phiên và domain `urn:nxcred:verifier`. Verifier xác minh chữ ký VC, issuer trong trust list, hạn, chữ ký Holder, chủ thể VC và challenge VP.
-- Quyết định thu hồi hiện có hiệu lực với luồng W3C trong NX Cred khi xuất và trình credential. VC đã xuất chưa mang trạng thái thu hồi công khai để một Verifier bên ngoài tự tra.
+- Quyết định thu hồi hiện có hiệu lực với luồng W3C trong Hust Identify khi xuất và trình credential. VC đã xuất chưa mang trạng thái thu hồi công khai để một Verifier bên ngoài tự tra.
 
 ## API và Registry
 
@@ -166,7 +166,7 @@ WebSocket `/rpc` dùng JSON-RPC 2.0 với `id` chuỗi, `params.input` và `para
 
 `backend/registry.js` đang cố định Ethereum Sepolia, chain ID `11155111`. Cấu hình `SEPOLIA_RPC_URL` và `CREDENTIAL_REGISTRY_ADDRESS` cho đường đọc. Nếu triển khai hoặc đăng ký bằng backend, dùng tài khoản testnet được cấp gas và có quyền publisher qua `ISSUER_PRIVATE_KEY`. `AUTO_PUBLISH_REGISTRY=true` bật công bố lúc khởi động. Chế độ mặc định đọc public objects local. Các trường định danh cá nhân, credential cá nhân, proof và khóa riêng ở ngoài chain.
 
-Bản localhost đang mở chưa dùng RPC Sepolia và chưa có receipt blockchain của NX Cred. Revocation registry definition, status list và tails hiện nằm ở local. Link explorer trong frontend đang giả định Sepolia. Blockchain Besu lân cận là một hạ tầng riêng với dữ liệu riêng.
+Bản localhost đang mở chưa dùng RPC Sepolia và chưa có receipt blockchain của Hust Identify. Revocation registry definition, status list và tails hiện nằm ở local. Link explorer trong frontend đang giả định Sepolia. Blockchain Besu lân cận là một hạ tầng riêng với dữ liệu riêng.
 
 ## Chạy thử và kiểm tra
 
@@ -240,7 +240,7 @@ Phân biệt định dạng khi tra tài liệu. Ví dụ biểu diễn W3C tron
 
 ### Mốc 1 · Besu làm Verifiable Data Registry của bản xem thử
 
-- Dựng một mạng Besu local dành riêng cho NX Cred, có chain ID và dữ liệu riêng. Repo `~/Documents/Besu` đang được khảo sát để tham khảo hạ tầng hiện có.
+- Dựng một mạng Besu local dành riêng cho Hust Identify, có chain ID và dữ liệu riêng. Repo `~/Documents/Besu` đang được khảo sát để tham khảo hạ tầng hiện có.
 - Tách cấu hình RPC, chain ID, nhãn mạng và URL explorer khỏi Sepolia. Cho phép chọn backend registry rõ ràng. Đường kiểm chứng blockchain phải hiện lỗi khi không đọc được chain hoặc khi nội dung contract lệch.
 - Triển khai contract, công bố schema và credential definition, ghi receipt, sau đó đọc lại theo ID. UI cần hiện mạng, chain ID, địa chỉ hợp đồng, issuer, fingerprint, hash và block của giao dịch thực.
 - Thiết kế mở rộng registry cho revocation definition và status list. Chọn cách công bố contents hoặc hash với vị trí nội dung mà Holder và Verifier truy được. Dùng danh sách blockchain làm nguồn xác minh khi chọn chế độ on-chain và xử lý retry nhất quán giữa giao dịch và state local.
@@ -248,7 +248,7 @@ Phân biệt định dạng khi tra tài liệu. Ví dụ biểu diễn W3C tron
 
 ### Mốc 2 · Quy trình nhìn thấy được theo mô hình Bhutan NDI
 
-- Thiết kế trang tổng quan kiến trúc riêng cho NX Cred để người dùng thấy ba vai trò, registry đang hoạt động và đường đi của dữ liệu. Giữ luồng cấp và kiểm chứng hiện có làm nền.
+- Thiết kế trang tổng quan kiến trúc riêng cho Hust Identify để người dùng thấy ba vai trò, registry đang hoạt động và đường đi của dữ liệu. Giữ luồng cấp và kiểm chứng hiện có làm nền.
 - Hiển thị timeline nghiệp vụ với ID phiên xuyên suốt offer, chấp nhận, cấp, proof request, consent và verdict. Lấy trạng thái từ backend và giao dịch thực.
 - Phân biệt QR dùng hai thiết bị với deep link trả về trên cùng thiết bị. Làm rõ màn xem và chấp thuận của Holder. Nếu thêm redirect callback, ràng buộc URL đăng ký, kết quả dùng một lần và thread ID theo thiết kế được duyệt.
 - Đánh giá webhook hoặc NATS cho thông báo bất đồng bộ và quy tắc retry. Triển khai Relationship DID khi có mục tiêu gửi lặp lại qua quan hệ. Tài liệu Bhutan là nguồn tham chiếu cho quy trình và API. [Issuer Service](https://docs.bhutanndi.com/category/issuer-service) · [Verifier Service](https://docs.bhutanndi.com/category/verifier-service)

@@ -17,7 +17,7 @@ const initialState = {
 
 mkdirSync(dataDir, { recursive: true, mode: 0o700 })
 let data = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, 'utf8')) : structuredClone(initialState)
-if (data.version !== initialState.version) throw new Error('Unsupported ZKdemo state version')
+if (data.version !== initialState.version) throw new Error('Unsupported Hust Identify state version')
 // Bản ghi công bố của phiên bản Sepolia cũ dùng `transactions`; registry mới ghi nhật ký `log`.
 data.publication = { log: [], ...data.publication }
 delete data.publication.transactions

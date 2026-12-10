@@ -33,7 +33,7 @@ export function WalletDashboard({
       const url = URL.createObjectURL(new Blob([JSON.stringify(credential, null, 2)], { type: 'application/vc+ld+json' }))
       const link = document.createElement('a')
       link.href = url
-      link.download = 'nxcred-identity.vc.json'
+      link.download = 'hust-identify-identity.vc.json'
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (error) {
@@ -66,7 +66,7 @@ export function WalletDashboard({
             </button>
             {credentialRevoked ? (
               <div className="mt-5">
-                <Notice>Issuer đã thu hồi thẻ này. Bên xác minh sẽ từ chối các lần trình mới.</Notice>
+                <Notice>Hust đã thu hồi thẻ này. Bên xác minh sẽ từ chối các lần trình mới.</Notice>
                 <Button onClick={onStartKyc} className="mt-4">
                   Xin cấp lại
                 </Button>
@@ -89,7 +89,7 @@ export function WalletDashboard({
           >
             <span className="text-[18px] font-semibold">Thêm thẻ căn cước</span>
             <span className="text-[14px] text-ink-3 max-w-[340px]">
-              Quét CCCD, gửi hồ sơ cho Issuer và nhận thẻ số vào ví.
+              Quét CCCD, gửi hồ sơ cho Hust và nhận thẻ số vào ví.
             </span>
           </button>
         )}

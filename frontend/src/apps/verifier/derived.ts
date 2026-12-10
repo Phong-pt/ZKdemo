@@ -47,7 +47,7 @@ export function buildReceivedList(state: VerifierState): string[] {
     .filter(({ key }) => key !== 'credValid')
     .map(({ label }) => label)
   if (state.ageOn) conditions.push(conditionLabel('age', state.age))
-  return [...sharedNowClaims(state).map((c) => c.label), 'Chữ ký Issuer hợp lệ', ...conditions]
+  return [...sharedNowClaims(state).map((c) => c.label), 'Chữ ký Hust hợp lệ', ...conditions]
 }
 
 export function buildWithheldList(state: VerifierState): string[] {
@@ -77,7 +77,7 @@ export function buildLogRecord(session: VerificationSession): LogEntry {
     revealed: labels(session.disclosed_attrs),
     proven: verified
       ? [
-          'Chữ ký Issuer hợp lệ',
+          'Chữ ký Hust hợp lệ',
           ...session.conditions.filter((key) => key !== 'credValid').map((key) => conditionLabel(key, session.minimum_age)),
         ].join(', ')
       : 'Không có',

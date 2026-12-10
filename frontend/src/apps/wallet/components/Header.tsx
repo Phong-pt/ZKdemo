@@ -11,10 +11,10 @@ export function Header({ accountEmail, onSignOut }: HeaderProps) {
       <Brand role="Ví" />
       <nav className="flex items-center gap-5 text-[14px]">
         <a href="/issuer" target="_blank" rel="noreferrer" className="text-ink-3 hover:text-ink">
-          Issuer
+          Hust
         </a>
         <a href="/verifier" target="_blank" rel="noreferrer" className="text-ink-3 hover:text-ink">
-          Verifier
+          hust corp
         </a>
         {accountEmail && (
           <>

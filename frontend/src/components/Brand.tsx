@@ -15,15 +15,10 @@ export function BrandMark({ className }: { className?: string }) {
 
 export function Brand({ role, className }: { role?: string; className?: string }) {
   return (
-    <a href="/" className={cn('flex items-center gap-2.5 text-ink no-underline', className)}>
-      <BrandMark />
-      <span className="text-[16px] font-semibold tracking-[-0.01em]">NX Cred</span>
-      {role && (
-        <>
-          <span className="w-px h-4 bg-line" aria-hidden />
-          <span className="text-[14px] text-ink-3">{role}</span>
-        </>
-      )}
+    <a href="/" className={cn('grid grid-cols-[24px_max-content] items-center gap-x-2.5 gap-y-0.5 text-ink no-underline', className)}>
+      <BrandMark className={role ? 'row-span-2' : undefined} />
+      <span className="text-[16px] font-semibold tracking-[-0.01em] whitespace-nowrap">Hust Identify</span>
+      {role && <span className="col-start-2 text-[13px] text-ink-3">{role}</span>}
     </a>
   )
 }

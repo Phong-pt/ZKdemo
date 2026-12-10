@@ -14,7 +14,7 @@ export function KycDocPicker({ onPickDocument }: KycDocPickerProps) {
 
       <div className="px-8 max-sm:px-5 py-8">
         <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Chọn giấy tờ</h1>
-        <p className="text-[14px] text-ink-3 mt-1.5">Issuer đối chiếu thông tin trên giấy tờ với hồ sơ gốc trước khi cấp thẻ.</p>
+        <p className="text-[14px] text-ink-3 mt-1.5">Hust đối chiếu thông tin trên giấy tờ với hồ sơ gốc trước khi cấp thẻ.</p>
 
         <div className="flex flex-col gap-2.5 mt-6">
           <button

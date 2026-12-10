@@ -15,11 +15,11 @@ export function Settings({ orgName, orgEmail, schema }: SettingsProps) {
     ['Schema', `${schema.name} ${schema.version}`],
     ['Nguồn schema', schema.source === 'chain' ? 'Registry trên blockchain' : 'Registry cục bộ'],
     ...(schema.schema_id ? [['Schema ID', schema.schema_id, true] as [string, string, boolean]] : []),
-    ...(schema.issuer ? [['Issuer', schema.issuer, true] as [string, string, boolean]] : []),
+    ...(schema.issuer ? [['Hust', schema.issuer, true] as [string, string, boolean]] : []),
   ]
   return (
     <div>
-      <PageTitle title="Cài đặt" description="Tổ chức đang đăng nhập và schema mà cổng này đọc từ Issuer." />
+      <PageTitle title="Cài đặt" description="Tổ chức đang đăng nhập và schema mà cổng này đọc từ Hust." />
       <Card padding="md">
         <dl>
           {rows.map(([label, value, mono]) => (

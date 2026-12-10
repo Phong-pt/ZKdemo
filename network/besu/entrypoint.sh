@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mạng Besu QBFT riêng của NX Cred. Lần chạy đầu sinh khóa validator và genesis vào volume,
+# Mạng Besu QBFT riêng của Hust Identify. Lần chạy đầu sinh khóa validator và genesis vào volume,
 # các lần sau dùng lại. Mạng này tách hoàn toàn khỏi container besu-system của repo Besu khác.
 set -euo pipefail
 

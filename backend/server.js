@@ -275,6 +275,6 @@ server.on('upgrade', (request, raw, head) => {
 })
 
 server.listen(Number(process.env.PORT || 8000), process.env.HOST || '0.0.0.0', () => {
-  console.log(`NX Cred listening on port ${server.address().port}`)
+  console.log(`Hust Identify listening on port ${server.address().port}`)
   startRegistry()
 })

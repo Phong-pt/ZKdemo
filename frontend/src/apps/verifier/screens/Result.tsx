@@ -54,7 +54,7 @@ export function Result({
             </h1>
             <p className="text-[14px] text-ink-2 mt-0.5">
               {verified
-                ? `${name}. Chữ ký Issuer và bằng chứng của người dùng đều hợp lệ.`
+                ? `${name}. Chữ ký Hust và bằng chứng của người dùng đều hợp lệ.`
                 : `${name}. Người dùng đã từ chối, phiên hết hạn hoặc bằng chứng không hợp lệ.`}
             </p>
           </div>
@@ -86,8 +86,8 @@ export function Result({
                 <dd>{format === 'w3c-vc' ? 'W3C VC 2.0, eddsa-jcs-2022' : 'AnonCreds, chữ ký CL'}</dd>
               </div>
               <div className="grid sm:grid-cols-[180px_minmax(0,1fr)] gap-1 py-2.5 border-t border-line-2">
-                <dt className="text-ink-3">Issuer</dt>
-                <dd className="text-green">NX Cred, có trong registry</dd>
+                <dt className="text-ink-3">Đơn vị cấp</dt>
+                <dd className="text-green">Hust, có trong registry</dd>
               </div>
               <div className="grid sm:grid-cols-[180px_minmax(0,1fr)] gap-1 py-2.5 border-t border-line-2">
                 <dt className="text-ink-3">Mã phiên</dt>

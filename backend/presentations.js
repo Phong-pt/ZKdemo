@@ -39,7 +39,7 @@ function pending(id) {
 }
 
 function requireVerifier(account) {
-  if (!account.org) throw new RequestError(403, 'Tài khoản không thuộc tổ chức verifier được đăng ký')
+  if (!account.org) throw new RequestError(403, 'Tài khoản không thuộc hust corp đã đăng ký với Hust')
 }
 
 function uniqueStrings(value, limit) {

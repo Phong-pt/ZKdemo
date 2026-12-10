@@ -30,7 +30,7 @@ function issuerBinding(issuerId, publisher) {
   const match = ethrIssuer.exec(issuerId)
   if (!match) return 'unbound'
   if (parseInt(match[1], 16) !== chainConfig.chainId || match[2].toLowerCase() !== publisher.toLowerCase()) {
-    throw unavailable('Issuer ID của object không khớp địa chỉ đã công bố lên registry')
+    throw unavailable('Hust ID của object không khớp địa chỉ đã công bố lên registry')
   }
   return 'verified'
 }
@@ -61,7 +61,7 @@ async function contractAt(address, runner = provider) {
     const code = await provider.getCode(address)
     if (code === '0x') throw unavailable(`Không có contract nào tại ${address} trên ${networkLabel()}`)
     if (keccak256(code) !== keccak256(artifact.deployedBytecode)) {
-      throw unavailable(`Contract tại ${address} không phải CredentialRegistry của NX Cred`)
+      throw unavailable(`Contract tại ${address} không phải CredentialRegistry của Hust Identify`)
     }
     verifiedCode.add(address)
   }
@@ -363,12 +363,12 @@ async function reconcileStatusList(contract) {
     return
   }
   if (onchain.timestamp === BigInt(local.timestamp)) {
-    if (onchain.document !== JSON.stringify(local)) throw new Error('Status list trên registry khác bản của issuer ở cùng timestamp')
+    if (onchain.document !== JSON.stringify(local)) throw new Error('Status list trên registry khác bản của Hust ở cùng timestamp')
     return
   }
   const adopted = checkedDocument(onchain, 'Status list')
   if (onchain.publisher !== signer.address || adopted.revRegDefId !== revocation.id) {
-    throw new Error('Status list mới hơn trên registry không do issuer này công bố')
+    throw new Error('Status list mới hơn trên registry không do Hust này công bố')
   }
   store.update((state) => {
     state.issuer.revocation.status = adopted
@@ -567,7 +567,7 @@ export async function registryTransaction({ hash: txHash }) {
     if (!transaction) throw new RequestError(404, 'Không tìm thấy giao dịch')
     const toRegistry = transaction.to?.toLowerCase() === address.toLowerCase()
     const deploysRegistry = !transaction.to && receipt?.contractAddress?.toLowerCase() === address.toLowerCase()
-    if (!toRegistry && !deploysRegistry) throw new RequestError(404, 'Giao dịch này không thuộc registry của NX Cred')
+    if (!toRegistry && !deploysRegistry) throw new RequestError(404, 'Giao dịch này không thuộc registry của Hust Identify')
     const { abi } = await loadArtifact()
     const contractInterface = new Interface(abi)
     const decoded = toRegistry ? contractInterface.parseTransaction({ data: transaction.data }) : null

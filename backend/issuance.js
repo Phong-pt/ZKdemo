@@ -161,7 +161,7 @@ function rejectPending(id, reason, walletId) {
 }
 
 export const cancel = (account, { id }) => rejectPending(id, 'Người dùng hủy yêu cầu để sửa hồ sơ', account.id)
-export const reject = ({ id, reason }) => rejectPending(id, typeof reason === 'string' && reason.trim() ? reason.slice(0, 500) : 'Issuer từ chối hồ sơ')
+export const reject = ({ id, reason }) => rejectPending(id, typeof reason === 'string' && reason.trim() ? reason.slice(0, 500) : 'Hust từ chối hồ sơ')
 
 export function inspect({ id }) {
   const checks = checksFor(pending(id))
@@ -205,7 +205,7 @@ export function approve({ id }) {
 export function complete(account, { id }) {
   const item = lookup(id, account.id)
   if (item.status === 'issued') return view(item)
-  if (item.status !== 'signed') throw new RequestError(409, 'Issuer chưa ký yêu cầu này')
+  if (item.status !== 'signed') throw new RequestError(409, 'Hust chưa ký yêu cầu này')
   return store.update((state) => {
     const wallet = state.wallets[account.id]
     const entry = state.issuance[id]

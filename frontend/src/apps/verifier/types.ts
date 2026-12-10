@@ -28,16 +28,16 @@ export const CLAIM_META: Record<string, { label: string; desc: string }> = {
 export function claimsFor(attributes: string[]): Claim[] {
   return attributes.map((key) => {
     const meta = CLAIM_META[key]
-    return meta ? { key, ...meta } : { key, label: key, desc: 'Thuộc tính trong schema của Issuer.' }
+    return meta ? { key, ...meta } : { key, label: key, desc: 'Thuộc tính trong schema của Hust.' }
   })
 }
 
 export const CONDS: Condition[] = [
   { key: 'nationalityVN', label: 'Quốc tịch Việt Nam', desc: 'Chứng minh quốc tịch mà không gửi giá trị.' },
   { key: 'residencyVN', label: 'Cư trú tại Việt Nam', desc: 'Chứng minh nơi cư trú mà không gửi địa chỉ.' },
-  { key: 'credValid', label: 'Chữ ký Issuer hợp lệ', desc: 'Kiểm tra chữ ký và schema của credential.' },
+  { key: 'credValid', label: 'Chữ ký Hust hợp lệ', desc: 'Kiểm tra chữ ký và schema của credential.' },
   { key: 'unexpired', label: 'Thẻ còn hạn', desc: 'Ngày hết hạn đã ký không sớm hơn hôm nay.' },
-  { key: 'notRevoked', label: 'Thẻ chưa bị thu hồi', desc: 'Đối chiếu với danh sách thu hồi của Issuer.' },
+  { key: 'notRevoked', label: 'Thẻ chưa bị thu hồi', desc: 'Đối chiếu với danh sách thu hồi của Hust.' },
 ]
 
 export function conditionLabel(key: string, minimumAge?: number): string {
@@ -72,7 +72,7 @@ export const TEMPLATES: Template[] = [
   },
   {
     name: 'Xác minh danh tính',
-    desc: 'Nhận họ tên và kiểm tra chữ ký của Issuer.',
+    desc: 'Nhận họ tên và kiểm tra chữ ký của Hust.',
     purpose: 'Cần để mở tài khoản.',
     reveal: { name: true },
     ageOn: false,

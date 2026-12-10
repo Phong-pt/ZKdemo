@@ -26,7 +26,7 @@ function fromBase64Url(value: string): BufferSource {
   return bytes
 }
 
-const EXTENSION_README = `NX Cred — bản demo
+const EXTENSION_README = `Hust Identify — bản demo
 
 File này thay cho gói extension thật. Bản demo chạy toàn bộ giao diện ví trên
 màn hình lớn để nhiều người cùng xem được; đóng gói thành extension của trình
@@ -35,18 +35,18 @@ duyệt là việc của giai đoạn sau.
 Ví giữ ba thứ, và cả ba đều không rời khỏi thiết bị người dùng trong mô hình
 đầy đủ:
 
-  link secret   bí mật gắn credential với đúng ví này. Issuer ký lên nó mà
-                không nhìn thấy nó, verifier kiểm chứng nó mà cũng không nhìn
+  link secret   bí mật gắn credential với đúng ví này. Hust ký lên nó mà
+                không nhìn thấy nó, hust corp kiểm chứng nó mà cũng không nhìn
                 thấy nó. Mất link secret thì credential thành vô dụng, nên
                 credential bị đánh cắp cũng không dùng được ở máy khác.
 
-  credential    chữ ký CL của issuer lên toàn bộ thuộc tính trên CCCD.
+  credential    chữ ký CL của Hust lên toàn bộ thuộc tính trên CCCD.
 
   passkey       khoá sinh trắc học mở kho lưu trữ cục bộ. Đây là lớp bảo vệ
                 quyền truy cập, không phải cơ chế zero-knowledge.
 
 Lưu ý về bản demo hiện tại: phần mật mã của ví đang chạy trên máy chủ cùng với
-issuer và verifier, đổi lấy tốc độ dựng demo. Muốn đúng mô hình tự chủ danh
+Hust và hust corp, đổi lấy tốc độ dựng demo. Muốn đúng mô hình tự chủ danh
 tính thì phần này phải được viết lại để chạy trong trình duyệt của người dùng.
 `
 
@@ -55,7 +55,7 @@ function downloadExtensionBundle() {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = 'nx-cred-extension.txt'
+  link.download = 'hust-identify-extension.txt'
   document.body.appendChild(link)
   link.click()
   link.remove()

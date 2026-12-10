@@ -15,7 +15,7 @@ const SPECIMEN = {
 }
 
 const FLOW = [
-  ['Issuer cấp thẻ', 'Bạn gửi thông tin trên CCCD. Issuer đối chiếu với hồ sơ gốc rồi ký credential vào ví.'],
+  ['Hust cấp thẻ', 'Bạn gửi thông tin trên CCCD. Hust đối chiếu với hồ sơ gốc rồi ký credential vào ví.'],
   ['Bạn giữ thẻ', 'Credential nằm trong ví của tài khoản bạn, được khóa bằng passkey.'],
   ['Chia sẻ có chọn lọc', 'Khi bên xác minh hỏi, bạn thấy họ cần gì và quyết định trường nào được gửi đi.'],
 ] as const

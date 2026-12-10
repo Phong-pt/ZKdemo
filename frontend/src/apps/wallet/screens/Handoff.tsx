@@ -43,7 +43,7 @@ export function Handoff({ sessionId, marks, simulating, error, onSimulate }: Han
           <Button variant="secondary" onClick={onSimulate} disabled={simulating || marks > 0}>
             {simulating ? 'Đang nạp hồ sơ mẫu…' : 'Dùng hồ sơ mẫu'}
           </Button>
-          <span className="text-[13px] text-ink-3">Nạp một CCCD có sẵn trong cơ sở dữ liệu của Issuer.</span>
+          <span className="text-[13px] text-ink-3">Nạp một CCCD có sẵn trong cơ sở dữ liệu của Hust.</span>
         </div>
         {error && <Notice className="mt-4">{error}</Notice>}
         {isLocalhost && (

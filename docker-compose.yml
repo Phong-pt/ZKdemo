@@ -1,5 +1,5 @@
 services:
-  # Mạng Besu QBFT riêng của NX Cred (Verifiable Data Registry). Dữ liệu và chain ID tách khỏi mọi
+  # Mạng Besu QBFT riêng của Hust Identify (Verifiable Data Registry). Dữ liệu và chain ID tách khỏi mọi
   # mạng Besu khác trên máy. RPC chỉ mở cho mạng nội bộ Compose và cổng loopback của máy chủ.
   besu:
     image: hyperledger/besu:25.6.0
@@ -42,7 +42,7 @@ services:
       CREDO_STORE_KEY: "${CREDO_STORE_KEY:-}"
       CHAIN_RPC_URL: "${CHAIN_RPC_URL:-http://besu:8545}"
       CHAIN_ID: "${CHAIN_ID:-${NXCRED_CHAIN_ID:-20260604}}"
-      CHAIN_NAME: "${CHAIN_NAME:-NX Cred Besu QBFT}"
+      CHAIN_NAME: "${CHAIN_NAME:-Hust Identify Besu QBFT}"
       CHAIN_EXPLORER_URL: "${CHAIN_EXPLORER_URL:-}"
       CREDENTIAL_REGISTRY_ADDRESS: "${CREDENTIAL_REGISTRY_ADDRESS:-}"
       ISSUER_PRIVATE_KEY: "${ISSUER_PRIVATE_KEY:-}"

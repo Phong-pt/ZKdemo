@@ -66,7 +66,7 @@ function Seal({ animate, delay }: { animate: boolean; delay: number }) {
       <circle cx="50" cy="50" r="46" fill="none" stroke="var(--color-seal)" strokeWidth="3.2" />
       <circle cx="50" cy="50" r="25" fill="none" stroke="var(--color-seal)" strokeWidth="1.4" />
       <text fill="var(--color-seal)" fontSize="11" fontWeight="700" letterSpacing="2.2" fontFamily="var(--font-sans)">
-        <textPath href={`#${id}`}>NX CRED ★ ĐÃ XÁC THỰC ★</textPath>
+        <textPath href={`#${id}`}>HUST ★ ĐÃ XÁC THỰC ★</textPath>
       </text>
       <path
         d="M50 33l4.6 10 10.9 1.2-8.1 7.4 2.2 10.7L50 57l-9.6 5.3 2.2-10.7-8.1-7.4 10.9-1.2z"
@@ -114,7 +114,7 @@ export function IdCard({ identity, status = 'valid', stamp = false, stampDelay =
             Căn cước công dân
           </div>
           <div className="text-white/70" style={{ fontSize: '2.5cqw' }}>
-            {status === 'specimen' ? 'Bản mẫu' : 'Bản số NX Cred'}
+            {status === 'specimen' ? 'Bản mẫu' : 'Bản số Hust Identify'}
           </div>
         </div>
 

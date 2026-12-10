@@ -13,7 +13,7 @@ import { credentialRevoked } from './revocation.js'
 import { store } from './store.js'
 
 const suite = 'eddsa-jcs-2022'
-const credentialName = 'NX Cred Legal Name'
+const credentialName = 'Hust Identify Legal Name'
 const domain = 'urn:nxcred:verifier'
 let agentPromise
 let issuanceQueue = Promise.resolve()
@@ -32,7 +32,7 @@ function walletPassword() {
 function getAgent() {
   agentPromise ??= (async () => {
     const agent = new Agent({
-      config: { label: 'NX Cred VC 2.0' },
+      config: { label: 'Hust Identify VC 2.0' },
       dependencies: agentDependencies,
       modules: {
         askar: new AskarModule({

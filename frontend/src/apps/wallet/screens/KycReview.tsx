@@ -37,7 +37,7 @@ export function KycReview({ form, onChange, onRetake, onSubmit }: KycReviewProps
         <div className="flex justify-between items-start gap-4 flex-wrap">
           <div>
             <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Kiểm tra thông tin trên thẻ</h1>
-            <p className="text-[14px] text-ink-3 mt-1.5">Sửa trường nào đọc sai. Issuer sẽ đối chiếu từng trường với hồ sơ gốc.</p>
+            <p className="text-[14px] text-ink-3 mt-1.5">Sửa trường nào đọc sai. Hust sẽ đối chiếu từng trường với hồ sơ gốc.</p>
           </div>
           <Button variant="ghost" size="sm" onClick={onRetake}>
             Quét lại
@@ -61,7 +61,7 @@ export function KycReview({ form, onChange, onRetake, onSubmit }: KycReviewProps
         </div>
 
         <Button type="submit" disabled={!complete} className="w-full mt-8">
-          Gửi hồ sơ cho Issuer
+          Gửi hồ sơ cho Hust
         </Button>
       </form>
     </Card>

@@ -23,7 +23,7 @@ export interface CreateWizardProps {
   onNext: () => void
 }
 
-const STEPS = ['Thông tin', 'Trường cần xem', 'Điều kiện', 'Issuer', 'Xem lại']
+const STEPS = ['Thông tin', 'Trường cần xem', 'Điều kiện', 'Hust', 'Xem lại']
 
 function W3cNote({ title, children }: { title: string; children: string }) {
   return (
@@ -97,7 +97,7 @@ export function CreateWizard({
         {state.wizard === 3 &&
           (w3c ? (
             <W3cNote title="Điều kiện cần chứng minh">
-              Cổng kiểm tra chữ ký Issuer, thời hạn của VC và chữ ký Holder gắn với challenge của yêu cầu này.
+              Cổng kiểm tra chữ ký Hust, thời hạn của VC và chữ ký Holder gắn với challenge của yêu cầu này.
             </W3cNote>
           ) : (
             <Step3Conditions
@@ -113,7 +113,7 @@ export function CreateWizard({
           ))}
         {state.wizard === 4 &&
           (w3c ? (
-            <W3cNote title="Issuer được tin cậy">Chỉ chấp nhận VC ký bằng DID của Issuer NX Cred.</W3cNote>
+            <W3cNote title="Hust được tin cậy">Chỉ chấp nhận VC ký bằng DID của Hust.</W3cNote>
           ) : (
             <Step4Issuers />
           ))}
