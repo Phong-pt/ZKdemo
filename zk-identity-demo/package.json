@@ -1,0 +1,27 @@
+{
+  "name": "zk-identity-demo",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "setup": "bash src/setup.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "circomlib": "2.0.5",
+    "circomlibjs": "0.1.7",
+    "snarkjs": "0.8.1"
+  },
+  "devDependencies": {
+    "ethers": "^6.18.0",
+    "ganache": "^7.9.2",
+    "solc": "^0.8.28"
+  }
+}
