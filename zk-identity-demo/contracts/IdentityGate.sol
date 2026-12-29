@@ -5,7 +5,8 @@ import "./Verifier.sol";
 
 contract IdentityGate {
     Groth16Verifier public immutable verifier;
-    address public immutable owner;     // demo: trường cũng là người đặt điều kiện
+    address public immutable issuer;
+    address public immutable policyAdmin;
     uint256 public immutable issuerAx;
     uint256 public immutable issuerAy;
     uint256 public revRoot;             // gốc cây thu hồi
@@ -18,20 +19,18 @@ contract IdentityGate {
     uint256 public version = 1;         // tăng khi đổi điều kiện hoặc thu hồi
     mapping(address => uint256) private verifiedVersion;
 
-    constructor(Groth16Verifier _verifier, uint256 _issuerAx, uint256 _issuerAy, uint256 _revRoot) {
+    constructor(Groth16Verifier _verifier, address _policyAdmin, uint256 _issuerAx, uint256 _issuerAy, uint256 _revRoot) {
         verifier = _verifier;
-        owner = msg.sender;
+        require(_policyAdmin != address(0) && _policyAdmin != msg.sender, "invalid policy admin");
+        issuer = msg.sender;
+        policyAdmin = _policyAdmin;
         issuerAx = _issuerAx;
         issuerAy = _issuerAy;
         revRoot = _revRoot;
     }
 
-    modifier onlyOwner() {
-        require(msg.sender == owner, "not owner");
-        _;
-    }
-
-    function setPolicy(uint256[8] calldata _index, uint256[8] calldata _op, uint256[8] calldata _value) external onlyOwner {
+    function setPolicy(uint256[8] calldata _index, uint256[8] calldata _op, uint256[8] calldata _value) external {
+        require(msg.sender == policyAdmin, "only verifier");
         condIndex = _index;
         condOp = _op;
         condValue = _value;
@@ -39,7 +38,8 @@ contract IdentityGate {
         version++;
     }
 
-    function setRevocationRoot(uint256 _revRoot) external onlyOwner {
+    function setRevocationRoot(uint256 _revRoot) external {
+        require(msg.sender == issuer, "only issuer");
         revRoot = _revRoot;
         version++;
     }
