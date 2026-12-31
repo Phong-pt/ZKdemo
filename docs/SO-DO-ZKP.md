@@ -2,32 +2,39 @@
 
 [Mở PDF 3 trang](BA-SO-DO-ZKP.pdf)
 
-## 1. Kiến trúc demo CCCD
+## 1. Kiến trúc hiện tại của dự án
+
+[Ảnh nền tối](01-KIEN-TRUC-DEMO.png)
 
 ```mermaid
 flowchart TB
-    subgraph OFF["Ngoài blockchain"]
-        I["Issuer · Cơ quan cấp"]
-        H["Holder · Công dân"]
-        W["Ví mô phỏng bằng holder.js"]
-        Z["SnarkJS · Tạo proof"]
+    subgraph OFF["OFF-CHAIN"]
+        I["Issuer<br/>Cơ quan cấp định danh"]
+        H["Holder<br/>Công dân"]
+        VC["Credential<br/>Chữ ký EdDSA"]
+        W["Identity Wallet"]
+        Z["Circom + SnarkJS<br/>Tạo ZKP"]
+
+        I --> VC
         H --> W
-        W -->|"ID gắn với ví"| I
-        I -->|"Credential ký EdDSA"| W
-        W -->|"Input riêng và yêu cầu công khai"| Z
+        VC --> W
+        W --> Z
     end
-    subgraph ON["Ethereum"]
+
+    subgraph ON["ON-CHAIN"]
         G["IdentityGate.sol"]
-        V["Groth16Verifier"]
-        G -->|"A, B, C và 28 tín hiệu"| V
-        V -->|"Kết quả kiểm tra"| G
+        V["Groth16Verifier.sol"]
+        G --> V
+        V --> G
     end
-    A["Verifier · Ngân hàng"]
-    I -->|"revoke"| G
-    A -->|"setPolicy"| G
-    G -->|"getRequest"| W
-    Z -->|"Ví Holder gửi verify"| G
-    G -->|"isVerified trả về true hoặc false"| A
+
+    A["Verifier<br/>Ngân hàng"]
+
+    I -->|"Cập nhật trạng thái thu hồi"| G
+    A -->|"Đặt điều kiện xác minh"| G
+    G -->|"Cung cấp Query"| W
+    Z -->|"Gửi Proof"| G
+    G -->|"True / False"| A
 ```
 
 ## 2. Holder tạo ZK Proof ở đâu?
