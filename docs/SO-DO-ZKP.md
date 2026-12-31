@@ -24,17 +24,20 @@ flowchart TB
     subgraph ON["ON-CHAIN"]
         G["IdentityGate.sol"]
         V["Groth16Verifier.sol"]
-        G --> V
-        V --> G
+        G -->|"verifyProof()"| V
+        V -->|"True / False"| G
     end
 
-    A["Verifier<br/>Ngân hàng"]
+    subgraph VER["VERIFIER"]
+        R["ZKP Request"]
+        A["Verification Result"]
+    end
 
     I -->|"Cập nhật trạng thái thu hồi"| G
-    A -->|"Đặt điều kiện xác minh"| G
-    G -->|"Cung cấp Query"| W
-    Z -->|"Gửi Proof"| G
-    G -->|"True / False"| A
+    R -->|"setPolicy()"| G
+    G -->|"getRequest()"| W
+    Z -->|"Submit Proof"| G
+    G -->|"isVerified()"| A
 ```
 
 ## 2. Holder tạo ZK Proof ở đâu?
