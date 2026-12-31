@@ -3,30 +3,27 @@ pragma circom 2.1.6;
 include "circomlib/circuits/poseidon.circom";
 include "circomlib/circuits/eddsaposeidon.circom";
 
-// Kiểm tra quyền sở hữu và chữ ký của trường
-template Credential(nAttrs) {
+// Kiểm tra quyền sở hữu và chữ ký của bên cấp
+template Credential() {
     signal input holderSecret;
     signal input revNonce;
-    signal input attrs[nAttrs];
+    signal input wallet;
+    signal input attrs[5];
     signal input issuerAx;
     signal input issuerAy;
     signal input sigR8x;
     signal input sigR8y;
     signal input sigS;
 
-    // holderId = Poseidon(holderSecret): chỉ người biết secret mới dùng được
-    component id = Poseidon(1);
-    id.inputs[0] <== holderSecret;
+    // Công dân giữ bí mật và dùng chính ví gửi proof.
+    signal id <== Poseidon(2)([holderSecret, wallet]);
 
-    // claim = Poseidon(holderId, revNonce, các thuộc tính)
-    component claim = Poseidon(nAttrs + 2);
-    claim.inputs[0] <== id.out;
-    claim.inputs[1] <== revNonce;
-    for (var i = 0; i < nAttrs; i++) {
-        claim.inputs[i + 2] <== attrs[i];
-    }
+    // Claim CCCD rút gọn. Schema 1, tuổi ở byte thấp của ô cuối.
+    signal indexHash <== Poseidon(4)([1, id, attrs[2], attrs[3]]);
+    signal valueHash <== Poseidon(4)([revNonce, 0, attrs[4], attrs[0] + 256 * attrs[1]]);
+    signal claim <== Poseidon(2)([indexHash, valueHash]);
 
-    // Chữ ký EdDSA của trường trên claim
+    // Chữ ký EdDSA của bên cấp trên claim
     component sig = EdDSAPoseidonVerifier();
     sig.enabled <== 1;
     sig.Ax <== issuerAx;
@@ -34,5 +31,5 @@ template Credential(nAttrs) {
     sig.R8x <== sigR8x;
     sig.R8y <== sigR8y;
     sig.S <== sigS;
-    sig.M <== claim.out;
+    sig.M <== claim;
 }

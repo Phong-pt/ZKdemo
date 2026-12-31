@@ -2,8 +2,8 @@ pragma circom 2.1.6;
 
 include "circomlib/circuits/smt/smtverifier.circom";
 
-// Trường giữ một cây Merkle thưa chứa số hiệu các credential ĐÃ THU HỒI.
-// Sinh viên chứng minh số hiệu của mình KHÔNG nằm trong cây.
+// Bên cấp giữ một cây Merkle thưa chứa số hiệu các credential ĐÃ THU HỒI.
+// Công dân chứng minh số hiệu của mình KHÔNG nằm trong cây.
 template NotRevoked(nLevels) {
     signal input root;
     signal input revNonce;
@@ -12,6 +12,7 @@ template NotRevoked(nLevels) {
     signal input oldValue;
     signal input isOld0;     // 1 = vị trí đó trống
 
+    // Không có khóa revNonce trong cây thu hồi của bên cấp.
     component smt = SMTVerifier(nLevels);
     smt.enabled <== 1;
     smt.fnc <== 1;           // 1 = chứng minh KHÔNG có trong cây

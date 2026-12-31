@@ -24,38 +24,26 @@ template QuinSelector(n) {
     out <== sum;
 }
 
-// Một điều kiện: attrs[index] <op> value
-// op: 0 = bỏ qua, 1 = ==, 2 = !=, 3 = >=, 4 = <=
-template Condition(nAttrs) {
-    signal input attrs[nAttrs];
+// index: 0 tuổi, 1 quốc tịch, 2 băm tên, 3 CCCD, 4 SĐT.
+template Condition() {
+    signal input attrs[5];
     signal input index;
     signal input op;
     signal input value;
 
-    component sel = QuinSelector(nAttrs);
-    sel.in <== attrs;
-    sel.index <== index;
-    signal attr <== sel.out;
+    signal attr <== QuinSelector(5)(attrs, index);
+    component bits = Num2Bits(248);
+    bits.in <== value;
 
-    component valueBits = Num2Bits(32);
-    valueBits.in <== value;
-
-    // attr = 0 nghĩa là "không có": điều kiện đang bật thì không được dùng
-    signal isOff <== IsZero()(op);
-    signal isMissing <== IsZero()(attr);
-    (1 - isOff) * isMissing === 0;
-
-    // Tính sẵn kết quả của mọi phép so sánh
+    // RareSkills: tính các chỉ báo rồi bắt buộc kết quả được chọn bằng 1.
     signal eq <== IsEqual()([attr, value]);
-    signal ge <== GreaterEqThan(32)([attr, value]);
-    signal le <== LessEqThan(32)([attr, value]);
-    var results[5] = [1, eq, 1 - eq, ge, le];
+    signal lt <== LessThan(248)([attr, value]);
+    signal gt <== LessThan(248)([value, attr]);
+    // 0 bỏ qua, 1 ==, 2 !=, 3 >=, 4 <=, 5 >, 6 <
+    signal ok <== QuinSelector(7)([1, eq, 1-eq, 1-lt, 1-gt, gt, lt], op);
+    ok === 1;
 
-    // Ép kết quả của phép được chọn bằng 1  (RareSkills: indicate-then-constrain)
-    component isOp = QuinSelector(5);
-    for (var k = 0; k < 5; k++) {
-        isOp.in[k] <== results[k];
-    }
-    isOp.index <== op;
-    isOp.out === 1;
+    // Chỉ tuổi có thứ tự. Các thuộc tính khác chỉ so sánh bằng hoặc khác.
+    signal ordered <== GreaterEqThan(3)([op, 3]);
+    index * ordered === 0;
 }
