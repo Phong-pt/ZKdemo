@@ -39,6 +39,8 @@ flowchart TB
 
 ## 2. Holder tạo ZK Proof ở đâu?
 
+[Ảnh nền tối](02-TAO-ZK-PROOF.png)
+
 ```mermaid
 flowchart TD
     A["identity.circom"] --> B["Circom compiler"]
@@ -66,6 +68,8 @@ flowchart TD
 ```
 
 ## 3. Polygon ID / Privado ID
+
+[Ảnh nền tối](03-POLYGON-ID.png)
 
 Luồng tham chiếu cho credential có chữ ký và xác minh on-chain. Demo tự viết chưa tích hợp State Contract và validator Atomic Query chính thức.
 
